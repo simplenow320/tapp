@@ -93,7 +93,7 @@ export default function LandingPage() {
               marginBottom: 28,
             }}
           >
-            Ship with Replit, Cursor, or Lovable — and every text or image tweak still lands on you.
+            Ship with Replit, Cursor, or Lovable. Then every text or image tweak still lands on you.
           </p>
 
           <div
@@ -108,7 +108,7 @@ export default function LandingPage() {
               letterSpacing: "-0.01em",
             }}
           >
-            get makes the handoff easy.
+            tapp makes the handoff easy.
           </div>
 
           <p
@@ -144,7 +144,7 @@ export default function LandingPage() {
             },
             {
               title: "Drops into your app",
-              body: "Replit, Next.js, plain HTML — paste one snippet.",
+              body: "Replit, Next.js, plain HTML. Paste one snippet.",
             },
             {
               title: "Simple for clients",
@@ -208,7 +208,7 @@ export default function LandingPage() {
             <div style={{ display: "flex", flexDirection: "column" }}>
               {[
                 { n: "1", title: "Build your app", body: "Replit or any stack." },
-                { n: "2", title: "Connect get", body: "One key, one snippet." },
+                { n: "2", title: "Connect tapp", body: "One key, one snippet." },
                 { n: "3", title: "Choose what's editable", body: "Approve fields. Lock the rest." },
                 { n: "4", title: "Invite your client", body: "Private, no-code editor." },
                 { n: "5", title: "Review and publish", body: "Nothing goes live until you approve." },
@@ -323,7 +323,7 @@ export default function LandingPage() {
             lineHeight: 1.25,
           }}
         >
-          Build your app. Connect get.
+          Build your app. Connect tapp.
           <br />
           Let clients edit safely.
         </p>
@@ -397,7 +397,7 @@ export default function LandingPage() {
       >
         © {new Date().getFullYear()} Troy Evans ·{" "}
         <a
-          href="https://github.com/simplenow320/get-platform"
+          href="https://github.com/simplenow320/tapp"
           target="_blank"
           rel="noopener noreferrer"
           style={{ color: "inherit", textDecoration: "underline" }}

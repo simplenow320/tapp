@@ -6,7 +6,7 @@ import {
 import { BRAND, tone, line, type, r, PageHeader, Card, PrimaryButton } from "@/lib/ui";
 
 // Brand rule: this is inside the authenticated product UI. Do NOT render any
-// get branding (logo, mascot, wordmark) here.
+// tapp branding (logo, mascot, wordmark) here.
 
 const BUILDER_STEPS: Array<{ title: string; body: React.ReactNode }> = [
   {
@@ -83,11 +83,11 @@ const FAQ: Array<{ q: string; a: React.ReactNode }> = [
     ),
   },
   {
-    q: "Is get open source?",
+    q: "Is tapp open source?",
     a: (
       <>
         Yes. The code is on{" "}
-        <a href="https://github.com/simplenow320/get-platform" target="_blank" rel="noopener noreferrer">GitHub</a>.
+        <a href="https://github.com/simplenow320/tapp" target="_blank" rel="noopener noreferrer">GitHub</a>.
         You can run your own copy, or use this hosted version and let us handle the servers.
       </>
     ),

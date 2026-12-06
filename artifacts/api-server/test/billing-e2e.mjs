@@ -169,7 +169,7 @@ check("status requires auth", (await api("GET", "/api/billing/status")).status =
   const r = await fetch(API + "/api/public/scanner.js");
   const js = await r.text();
   check("scanner served", r.status === 200 && js.length > 1000);
-  check("scanner MIT header first", js.trimStart().startsWith("/*! get embed script | MIT License"));
+  check("scanner MIT header first", js.trimStart().startsWith("/*! tapp embed script (formerly get) | MIT License"));
   let parses = true;
   try { new Function(js); } catch (e) { parses = false; console.log(e.message); }
   check("scanner parses", parses);

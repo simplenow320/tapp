@@ -1,12 +1,12 @@
-# get
+# tapp
 
-[![CI](https://github.com/simplenow320/get-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/simplenow320/get-platform/actions/workflows/ci.yml)
+[![CI](https://github.com/simplenow320/tapp/actions/workflows/ci.yml/badge.svg)](https://github.com/simplenow320/tapp/actions/workflows/ci.yml)
 [![License: AGPL v3](https://img.shields.io/badge/license-AGPL--3.0-blue.svg)](./LICENSE)
 [![Embed script: MIT](https://img.shields.io/badge/embed%20script-MIT-green.svg)](./licenses/MIT.txt)
 
 **Build the site. Let your client handle the small changes.**
 
-I've built over 100 platforms for my own brands and for clients. After launch, the small requests never stop. Change a headline. Swap an image. Fix a link. I built **get** so clients can make those edits themselves, without touching code. Now it's open source for every vibe coder who's tired of being the help desk.
+I've built over 100 platforms for my own brands and for clients. After launch, the small requests never stop. Change a headline. Swap an image. Fix a link. I built **tapp** so clients can make those edits themselves, without touching code. Now it's open source for every vibe coder who's tired of being the help desk.
 
 ## Who it's for
 
@@ -17,7 +17,7 @@ The builder picks what clients can edit. Clients can't touch anything else. A sa
 
 ## Use the hosted app
 
-The fastest way to use get is **[get-builder.replit.app](https://get-builder.replit.app)**. We run the servers, security, updates and backups. You build.
+The fastest way to use tapp is **[get-builder.replit.app](https://get-builder.replit.app)**. We run the servers, security, updates and backups. You build.
 
 | | Free | Pro |
 |---|---|---|
@@ -28,16 +28,16 @@ The fastest way to use get is **[get-builder.replit.app](https://get-builder.rep
 
 ## Connect a client website
 
-1. Create a project in get and add the fields your client may change.
-2. In the project's **Connect** tab, download `get-scanner.js`.
+1. Create a project in tapp and add the fields your client may change.
+2. In the project's **Connect** tab, download `tapp-scanner.js`.
 3. Add that file to the website's `public` folder.
-4. Ask the website's coding assistant: "Load `get-scanner.js` from my public folder on every page. Make only these get fields editable, matching their labels exactly: [paste the field labels]. Don't change the site's layout or other content."
+4. Ask the website's coding assistant: "Load `tapp-scanner.js` from my public folder on every page. Make only these tapp fields editable, matching their labels exactly: [paste the field labels]. Don't change the site's layout or other content."
 5. Restart or publish the website, then go back to **Connect** and choose **Verify install**.
 6. Invite your client. They sign in, edit their fields and save. No code.
 
-If the website has a Content Security Policy and the connection is blocked, allow the get server address in its `connect-src` rule.
+If the website has a Content Security Policy and the connection is blocked, allow the tapp server address in its `connect-src` rule.
 
-## What get can manage
+## What tapp can manage
 
 - Headlines and longer text
 - Images
@@ -48,7 +48,7 @@ If the website has a Content Security Policy and the connection is blocked, allo
 
 ## Run your own copy
 
-You can self-host get for free. You'll need Node.js 24, pnpm 10 and PostgreSQL 16.
+You can self-host tapp for free. You'll need Node.js 24, pnpm 10 and PostgreSQL 16.
 
 ```bash
 cp .env.example .env     # fill in the required values
@@ -61,12 +61,12 @@ Leave the Stripe settings empty and billing stays off. Every feature is unlocked
 
 ## Contribute
 
-Bug reports and focused improvements are welcome. Run `pnpm --filter @workspace/api-server test` before you open a pull request. Describe issues in plain language, especially anything that makes get harder for a non-technical client. Read [`CONTRIBUTING.md`](./CONTRIBUTING.md) first. Found a security problem? See [`SECURITY.md`](./SECURITY.md).
+Bug reports and focused improvements are welcome. Run `pnpm --filter @workspace/api-server test` before you open a pull request. Describe issues in plain language, especially anything that makes tapp harder for a non-technical client. Read [`CONTRIBUTING.md`](./CONTRIBUTING.md) first. Found a security problem? See [`SECURITY.md`](./SECURITY.md).
 
 ## License
 
-- **The get platform** is licensed under the [GNU AGPL v3.0](./LICENSE). Use it, change it, self-host it. If you run a changed version for other people, share your source.
-- **The embed script** that goes on client websites is [MIT](./licenses/MIT.txt), so adding get never puts your client's site under the AGPL.
+- **The tapp platform** is licensed under the [GNU AGPL v3.0](./LICENSE). Use it, change it, self-host it. If you run a changed version for other people, share your source.
+- **The embed script** that goes on client websites is [MIT](./licenses/MIT.txt), so adding tapp never puts your client's site under the AGPL.
 - **The name and logo** are not covered. See [`TRADEMARKS.md`](./TRADEMARKS.md).
 - **Need different terms?** Commercial licenses are available. Email info@simplenow.co.
 

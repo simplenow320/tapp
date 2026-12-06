@@ -464,8 +464,8 @@ h1{font-size:32px;margin:0 0 16px} p{font-size:16px;line-height:1.5;color:#444}
  *
  * Self-hosted variant. Returns the same scanner with the project key + API
  * origin baked in as constants, served as a downloadable attachment so the
- * user can drop it straight into their repo (e.g. public/get-scanner.js) and
- * load it with a single relative <script src="/get-scanner.js"></script> tag.
+ * user can drop it straight into their repo (e.g. public/tapp-scanner.js) and
+ * load it with a single relative <script src="/tapp-scanner.js"></script> tag.
  *
  * Why this exists: agent-based builders (Replit Agent etc.) refuse to add
  * <script src="https://..."> tags to unverified third-party services. A
@@ -484,7 +484,7 @@ router.get("/scanner-download", (req, res) => {
   const host = req.headers["x-forwarded-host"] as string || req.headers.host || "";
   const apiOrigin = `${proto}://${host}`;
   res.setHeader("Content-Type", "application/javascript; charset=utf-8");
-  res.setHeader("Content-Disposition", 'attachment; filename="get-scanner.js"');
+  res.setHeader("Content-Disposition", 'attachment; filename="tapp-scanner.js"');
   res.setHeader("Cache-Control", "no-store");
   res.send(buildScannerScript({ key, apiOrigin }));
 });
@@ -507,14 +507,14 @@ function buildScannerScript(opts?: { key: string; apiOrigin: string }): string {
   const bootstrap = opts
     ? `var key = ${JSON.stringify(opts.key)};\n  var origin = ${JSON.stringify(opts.apiOrigin)};`
     : `var scriptEl = document.querySelector('script[src*="scanner.js"][data-key]');
-  if (!scriptEl) { console.warn('[get] Scanner: missing script tag or data-key.'); return; }
+  if (!scriptEl) { console.warn('[tapp] Scanner: missing script tag or data-key.'); return; }
   var key = scriptEl.getAttribute('data-key');
-  if (!key || !key.startsWith('pk_')) { console.warn('[get] Scanner: invalid data-key.'); return; }
+  if (!key || !key.startsWith('pk_')) { console.warn('[tapp] Scanner: invalid data-key.'); return; }
   var origin = new URL(scriptEl.src).origin;`;
   return SCANNER_SCRIPT.replace("/*__BOOTSTRAP__*/", bootstrap);
 }
 
-const SCANNER_SCRIPT = /* javascript */ `/*! get embed script | MIT License | Copyright (c) 2026 Troy Evans | https://github.com/simplenow320/get-platform/blob/main/licenses/MIT.txt */
+const SCANNER_SCRIPT = /* javascript */ `/*! tapp embed script (formerly get) | MIT License | Copyright (c) 2026 Troy Evans | https://github.com/simplenow320/tapp/blob/main/licenses/MIT.txt */
 (function () {
   /*__BOOTSTRAP__*/
   var SNAPSHOT_URL = origin + '/api/public/content/snapshot';
@@ -772,15 +772,15 @@ const SCANNER_SCRIPT = /* javascript */ `/*! get embed script | MIT License | Co
     })
     .then(function(r) {
       if (r.status === 401) {
-        console.error('[get] Project key rejected (401). Check that data-key in your script tag is the full key (not a placeholder). Go to your get dashboard → Keys tab to create or copy a key.');
+        console.error('[tapp] Project key rejected (401). Check that data-key in your script tag is the full key (not a placeholder). Go to your tapp dashboard → Keys tab to create or copy a key.');
         return null;
       }
       if (r.status === 403) {
-        console.error('[get] Origin not allowed (403). Add your site domain in your get dashboard → Domains tab.');
+        console.error('[tapp] Origin not allowed (403). Add your site domain in your tapp dashboard → Domains tab.');
         return null;
       }
       if (!r.ok) {
-        console.warn('[get] Content fetch failed (' + r.status + '). Your edits may not appear on this page.');
+        console.warn('[tapp] Content fetch failed (' + r.status + '). Your edits may not appear on this page.');
         return null;
       }
       return r.json();
@@ -1260,7 +1260,7 @@ const SCANNER_SCRIPT = /* javascript */ `/*! get embed script | MIT License | Co
         })
       }).catch(function () {});
     } catch(e) {
-      console.warn('[get] Scanner error:', e);
+      console.warn('[tapp] Scanner error:', e);
     }
   }
 

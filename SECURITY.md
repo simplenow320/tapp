@@ -1,6 +1,6 @@
 # Security
 
-get sits on live client websites, so we take security reports seriously.
+tapp sits on live client websites, so we take security reports seriously.
 
 ## Report a problem privately
 

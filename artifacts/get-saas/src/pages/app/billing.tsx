@@ -18,7 +18,7 @@ import {
 } from "@/lib/ui";
 
 // Brand rule: this is inside the authenticated product UI. Do NOT render any
-// get branding (logo, mascot, wordmark) here.
+// tapp branding (logo, mascot, wordmark) here.
 
 const PRO_FEATURES = [
   "Unlimited client sites",

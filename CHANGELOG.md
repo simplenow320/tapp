@@ -1,13 +1,19 @@
 # Changelog
 
-All notable changes to get. Versions follow [Semantic Versioning](https://semver.org/).
+All notable changes to tapp. Versions follow [Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+### Changed
+- Renamed the project from **get** to **tapp**, with a new logo and mascot. Developers kept reading "get" as "git".
+- Downloaded embed script is now `tapp-scanner.js`. Sites already using `get-scanner.js` keep working with no changes. HTML attributes such as `data-get-key` are unchanged on purpose.
 
 ## [1.0.0] - Unreleased
 
 First open-source release.
 
 ### Added
-- Hosted plans: Free (1 site) and Pro (unlimited sites), billed through Stripe. Billing stays off unless Stripe keys are set, so self-hosted copies get everything.
+- Hosted plans: Free (1 site) and Pro (unlimited sites), billed through Stripe. Billing stays off unless Stripe keys are set, so self-hosted copies tapp everything.
 - Plan & billing page, Stripe Checkout, customer portal, and a signed, idempotent webhook.
 - Unit tests, an end-to-end test, and CI (typecheck, build, tests, dependency audit).
 - Contributor docs: CONTRIBUTING, CODE_OF_CONDUCT, SECURITY, CLA, issue and PR templates.

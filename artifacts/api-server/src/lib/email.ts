@@ -15,7 +15,7 @@ import { logger } from "./logger";
 
 const apiKey = process.env.SENDGRID_API_KEY;
 const fromAddress = process.env.EMAIL_FROM ?? "no-reply@example.com";
-const PRODUCT_NAME = "get";
+const PRODUCT_NAME = "tapp";
 
 let configured = false;
 function ensureConfigured() {

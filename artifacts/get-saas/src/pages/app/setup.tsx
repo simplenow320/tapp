@@ -21,7 +21,7 @@ import {
 } from "@/lib/ui";
 
 // Brand rule: this is inside the authenticated product UI — do NOT render
-// any get branding (logo, mascot, wordmark) on this surface.
+// any tapp branding (logo, mascot, wordmark) on this surface.
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -306,7 +306,7 @@ function KeyValuePair({ secretName, secretValue }: { secretName: string; secretV
 // already baked in, so there's nothing for the agent to flag.
 function ReplitConnectGuide({ keyValue, apiOrigin }: { keyValue: string; apiOrigin: string }) {
   const downloadUrl = `${apiOrigin}/api/public/scanner-download?key=${encodeURIComponent(keyValue)}`;
-  const scriptTag = `<script src="/get-scanner.js" defer></script>`;
+  const scriptTag = `<script src="/tapp-scanner.js" defer></script>`;
   const [copiedTag, setCopiedTag] = useState(false);
   const copyTag = async () => {
     await navigator.clipboard.writeText(scriptTag);
@@ -343,14 +343,14 @@ function ReplitConnectGuide({ keyValue, apiOrigin }: { keyValue: string; apiOrig
       <div>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
           <span style={stepNumStyle}>1</span>
-          <span style={stepHeadStyle}>Download <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>get-scanner.js</code></span>
+          <span style={stepHeadStyle}>Download <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>tapp-scanner.js</code></span>
         </div>
         <p style={stepBodyStyle}>
           Click the button — your key is already inside the file, no copy-paste needed.
         </p>
         <a
           href={downloadUrl}
-          download="get-scanner.js"
+          download="tapp-scanner.js"
           data-testid="setup-selfhost-download"
           style={{
             display: "inline-flex", alignItems: "center", gap: 8,
@@ -361,7 +361,7 @@ function ReplitConnectGuide({ keyValue, apiOrigin }: { keyValue: string; apiOrig
           }}
         >
           <Download style={{ width: 14, height: 14 }} />
-          Download get-scanner.js
+          Download tapp-scanner.js
         </a>
       </div>
 
@@ -372,7 +372,7 @@ function ReplitConnectGuide({ keyValue, apiOrigin }: { keyValue: string; apiOrig
           <span style={stepHeadStyle}>Drop the file into your Repl</span>
         </div>
         <p style={stepBodyStyle}>
-          In Replit, drag <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>get-scanner.js</code> into the file tree on the left. Common spots: a <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>public/</code> or <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>static/</code> folder, or right next to your <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>index.html</code>. Anywhere your site serves static files from is fine.
+          In Replit, drag <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>tapp-scanner.js</code> into the file tree on the left. Common spots: a <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>public/</code> or <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>static/</code> folder, or right next to your <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>index.html</code>. Anywhere your site serves static files from is fine.
         </p>
       </div>
 
@@ -568,7 +568,7 @@ function GenericConnectGuide({
   appType: AppType | null;
 }) {
   const downloadUrl = `${apiOrigin}/api/public/scanner-download?key=${encodeURIComponent(keyValue)}`;
-  const scriptTag = `<script src="/get-scanner.js" defer></script>`;
+  const scriptTag = `<script src="/tapp-scanner.js" defer></script>`;
   const [copiedTag, setCopiedTag] = useState(false);
   const copyTag = async () => {
     await navigator.clipboard.writeText(scriptTag);
@@ -615,14 +615,14 @@ function GenericConnectGuide({
       <div>
         <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 4 }}>
           <span style={stepNumStyle}>1</span>
-          <span style={stepHeadStyle}>Download <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>get-scanner.js</code></span>
+          <span style={stepHeadStyle}>Download <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>tapp-scanner.js</code></span>
         </div>
         <p style={stepBodyStyle}>
           Click the button — your key is already inside the file, no copy-paste needed.
         </p>
         <a
           href={downloadUrl}
-          download="get-scanner.js"
+          download="tapp-scanner.js"
           data-testid="setup-selfhost-download"
           style={{
             display: "inline-flex", alignItems: "center", gap: 8,
@@ -633,7 +633,7 @@ function GenericConnectGuide({
           }}
         >
           <Download style={{ width: 14, height: 14 }} />
-          Download get-scanner.js
+          Download tapp-scanner.js
         </a>
       </div>
 

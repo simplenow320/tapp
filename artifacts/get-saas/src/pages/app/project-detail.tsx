@@ -611,7 +611,7 @@ function ScannerSetupCard({
     : "  (No fields yet — add fields in the Fields tab first, then come back for the full prompt.)";
 
   const replitPrompt = firstKey
-    ? `Set up the get CMS in my Replit app. Be surgical — only add exactly what is listed. Do not change anything else.\n\n` +
+    ? `Set up the tapp CMS in my Replit app. Be surgical — only add exactly what is listed. Do not change anything else.\n\n` +
 
       `STEP 1 — PLAN FIRST (do not touch any files yet)\n` +
       `Find:\n` +
@@ -885,7 +885,7 @@ function ScannerSetupCard({
                 {/* Step 1 — paste key + download */}
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <p style={{ fontSize: type.sm, fontWeight: 700, margin: 0 }}>
-                    Step 1 — Download <code style={{ background: tone[100], padding: "1px 6px", borderRadius: 4, fontFamily: "monospace", fontWeight: 600 }}>get-scanner.js</code>
+                    Step 1 — Download <code style={{ background: tone[100], padding: "1px 6px", borderRadius: 4, fontFamily: "monospace", fontWeight: 600 }}>tapp-scanner.js</code>
                   </p>
                   <p style={{ fontSize: type.xs, color: tone[500], margin: 0, lineHeight: 1.55 }}>
                     Paste your full project key (it starts with <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>{firstKey.keyPrefix}</code>) — we'll bake it into the file so you don't have to set it anywhere else.
@@ -925,7 +925,7 @@ function ScannerSetupCard({
                         cursor: selfHostKey.startsWith("pk_") && selfHostKey.length >= 12 ? "pointer" : "not-allowed",
                         flexShrink: 0,
                       }}
-                      download="get-scanner.js"
+                      download="tapp-scanner.js"
                     >
                       <Download style={{ width: 14, height: 14 }} />
                       Download file
@@ -939,7 +939,7 @@ function ScannerSetupCard({
                     Step 2 — Drop the file into your project
                   </p>
                   <p style={{ fontSize: type.xs, color: tone[500], margin: 0, lineHeight: 1.6 }}>
-                    Put <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>get-scanner.js</code> in the folder your site serves static files from. Common spots: <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>public/</code>, <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>static/</code>, or right next to <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>index.html</code>.
+                    Put <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>tapp-scanner.js</code> in the folder your site serves static files from. Common spots: <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>public/</code>, <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>static/</code>, or right next to <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>index.html</code>.
                   </p>
                 </div>
 
@@ -948,7 +948,7 @@ function ScannerSetupCard({
                   <p style={{ fontSize: type.sm, fontWeight: 700, margin: 0 }}>
                     Step 3 — Paste this one line into your <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>&lt;head&gt;</code>
                   </p>
-                  <CodeBlock text={`<script src="/get-scanner.js" defer></script>`} which="snippet" />
+                  <CodeBlock text={`<script src="/tapp-scanner.js" defer></script>`} which="snippet" />
                   <p style={{ fontSize: 11.5, color: tone[500], margin: 0, lineHeight: 1.55 }}>
                     That's it — no key in the HTML, no external URL, no agent objections. Reload your site and the scanner will start syncing content.
                   </p>
