@@ -83,23 +83,19 @@ if (replitDomain) explicitOrigins.add(`https://${replitDomain}`);
 const appBase = process.env.APP_BASE_URL?.trim();
 if (appBase) explicitOrigins.add(appBase.replace(/\/+$/, ""));
 
-// Canonical host. When APP_BASE_URL is a www address (https://www.example.com)
-// and a request arrives on the bare domain (example.com), send it to www with
-// a 308 so the method and body are kept. One origin means session cookies and
-// the Origin check below always line up. The public embed API is left alone so
-// client sites that load the script from either host keep working.
-let canonicalBase: URL | null = null;
-try { canonicalBase = appBase ? new URL(appBase) : null; } catch { canonicalBase = null; }
-app.use((req, res, next) => {
-  if (!canonicalBase || !canonicalBase.hostname.startsWith("www.")) return next();
-  if (req.path.startsWith("/api/public/")) return next();
-  const rawHost = String(req.headers["x-forwarded-host"] ?? req.headers.host ?? "");
-  const host = rawHost.split(",")[0].trim().toLowerCase().replace(/:\d+$/, "");
-  if (host && host === canonicalBase.hostname.slice(4)) {
-    return res.redirect(308, `${canonicalBase.origin}${req.originalUrl}`);
+// Bare-domain twin. When APP_BASE_URL is a www address (https://www.example.com)
+// also trust the bare domain (https://example.com), and the reverse. Custom
+// domains usually serve both, and the frontend calls the API on whichever host
+// the visitor typed, so both must pass CORS and the Origin check below.
+if (appBase) {
+  try {
+    const u = new URL(appBase);
+    const twin = u.hostname.startsWith("www.") ? u.hostname.slice(4) : `www.${u.hostname}`;
+    explicitOrigins.add(`${u.protocol}//${twin}${u.port ? `:${u.port}` : ""}`);
+  } catch {
+    // Bad APP_BASE_URL is reported by lib/origin; nothing to add here.
   }
-  return next();
-});
+}
 
 const restrictiveCors = cors({
   origin: (origin, cb) => {
