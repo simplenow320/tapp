@@ -11,9 +11,8 @@ import { Eye, EyeOff } from "lucide-react";
 //                    unreadable.
 //   mascotPath     — just the mascot. Used as a friendly accent (landing
 //                    "How it works" sidekick, dashboard empty state).
-import brandLogoPath from "@assets/f6f59ad9-1839-4702-8c5c-7e6ef99b093c_1777135641011.png";
-import brandLogoCompactPath from "@assets/d00d5786-3774-42d2-b108-fa89f5e1cf9c_1777135641011.png";
-import mascotPath from "@assets/17d6aa3a-fd15-4ce1-9983-daa3d93d1001_1777135641011.png";
+import brandLogoCompactPath from "@assets/tapp_logo.png";
+import mascotPath from "@assets/tapp_mascot.png";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -597,7 +596,7 @@ export function Field({
 
 /**
  * The official brand asset (uploaded image with wordmark + mascot + tagline).
- * Per brand rules: this is the ONLY way to render the get brand. Never recreate
+ * Per brand rules: this is the ONLY way to render the tapp brand. Never recreate
  * the wordmark or mascot programmatically. Use only on landing / auth / 404
  * surfaces — NEVER inside the authenticated product UI.
  *
@@ -607,7 +606,7 @@ export function Field({
  */
 export function BrandLogo({
   width = 220,
-  alt = "get — Let clients edit your app without breaking it.",
+  alt = "tapp. Let clients edit your app without breaking it.",
   style,
   linkToHome = true,
   variant = "compact",
@@ -621,9 +620,9 @@ export function BrandLogo({
    *  preferred on small auth surfaces. */
   variant?: "full" | "compact";
 }) {
-  const img = (
+  const logoImg = (
     <img
-      src={variant === "full" ? brandLogoPath : brandLogoCompactPath}
+      src={brandLogoCompactPath}
       alt={alt}
       style={{
         width,
@@ -635,11 +634,36 @@ export function BrandLogo({
       draggable={false}
     />
   );
+  // "full" = logo plus the tagline, set in live type so it stays crisp.
+  const img =
+    variant === "full" ? (
+      <div style={{ width, ...style, display: "flex", flexDirection: "column", alignItems: "center" }}>
+        {React.cloneElement(logoImg, { style: { width: "100%", height: "auto", display: "block", userSelect: "none" } })}
+        <p
+          aria-hidden
+          style={{
+            margin: "18px 0 0",
+            fontSize: "clamp(20px, 4.2vw, 34px)",
+            fontWeight: 700,
+            letterSpacing: "-0.02em",
+            lineHeight: 1.15,
+            color: BRAND.ink,
+            textAlign: "center",
+          }}
+        >
+          Let clients edit your app
+          <br />
+          <span style={{ color: "#5B4BDB" }}>without</span> breaking it.
+        </p>
+      </div>
+    ) : (
+      logoImg
+    );
   if (!linkToHome) return img;
   return (
     <Link
       href="/"
-      aria-label="get — go to home"
+      aria-label="tapp, go to home"
       style={{
         display: "inline-block",
         cursor: "pointer",

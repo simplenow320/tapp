@@ -163,7 +163,7 @@ function hostnameAllowed(reqHost: string, allowed: string[]): boolean {
 // ── MCP server (JSON-RPC 2.0 over HTTP) ──────────────────────────────────────
 //
 // Lets any MCP-capable AI assistant (Claude Desktop, Cursor, Replit Agent,
-// etc.) talk to a "get" project directly so the user doesn't have to copy
+// etc.) talk to a "tapp" project directly so the user doesn't have to copy
 // prompts. The user adds one entry to their mcp.json with:
 //   {
 //     "url": "https://get-builder.replit.app/api/mcp",
@@ -341,13 +341,13 @@ const TOOLS = [
   {
     name: "get_list_fields",
     description:
-      "List every editable content field defined for this 'get' project. Returns each field's label and type (text|richtext|image|url). Use the label as the value of the data-get-key attribute when tagging HTML elements.",
+      "List every editable content field defined for this 'tapp' project. Returns each field's label and type (text|richtext|image|url). Use the label as the value of the data-get-key attribute when tagging HTML elements.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
   {
     name: "get_tag_instructions",
     description:
-      "Get the exact rule for tagging an HTML element so 'get' can update its content. Call when the user asks how to tag elements or you are about to edit their HTML to wire up a field.",
+      "Get the exact rule for tagging an HTML element so 'tapp' can update its content. Call when the user asks how to tag elements or you are about to edit their HTML to wire up a field.",
     inputSchema: {
       type: "object",
       properties: {
@@ -363,7 +363,7 @@ const TOOLS = [
   {
     name: "get_install_status",
     description:
-      "Check whether the 'get' scanner script is currently installed on the user's live site. Returns lastSeenAt (when the scanner last contacted us), the detected site origin, and a plain-English status. Use to verify after install or when the user says their saves aren't appearing.",
+      "Check whether the 'tapp' scanner script is currently installed on the user's live site. Returns lastSeenAt (when the scanner last contacted us), the detected site origin, and a plain-English status. Use to verify after install or when the user says their saves aren't appearing.",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
   },
 ] as const;
@@ -447,7 +447,7 @@ async function tool_get_install_snippet(
       {
         type: "text",
         text:
-          `Install steps for the 'get' CMS:\n\n` +
+          `Install steps for the 'tapp' CMS:\n\n` +
           `1. Insert this template just before the </body> tag in the main HTML file. ` +
           `Do not duplicate.\n\n${snippet}\n\n` +
           `2. Tell the user (verbatim) to do these two things THEMSELVES, in their ` +
@@ -486,7 +486,7 @@ async function tool_get_list_fields(
         {
           type: "text",
           text:
-            "This 'get' project has no content fields configured yet. Ask the user to add fields in the Content tab of their get dashboard before tagging elements.",
+            "This 'tapp' project has no content fields configured yet. Ask the user to add fields in the Content tab of their tapp dashboard before tagging elements.",
         },
       ],
     };
@@ -500,7 +500,7 @@ async function tool_get_list_fields(
       {
         type: "text",
         text:
-          `Editable fields in this 'get' project (${fields.length} total). The label is the exact value to use as data-get-key="..." on the matching element.\n\n${lines}\n\nElement-type guidance:\n  - text → any text element (h1/h2/p/span/etc.)\n  - richtext → block element that already contains formatted HTML\n  - image → the <img> tag itself (we update its src)\n  - url → the <a> tag itself (we update its href)`,
+          `Editable fields in this 'tapp' project (${fields.length} total). The label is the exact value to use as data-get-key="..." on the matching element.\n\n${lines}\n\nElement-type guidance:\n  - text → any text element (h1/h2/p/span/etc.)\n  - richtext → block element that already contains formatted HTML\n  - image → the <img> tag itself (we update its src)\n  - url → the <a> tag itself (we update its href)`,
       },
     ],
   };
@@ -612,7 +612,7 @@ async function dispatch(
           // errors which is fine because we only implement the basics.
           protocolVersion: "2024-11-05",
           capabilities: { tools: {} },
-          serverInfo: { name: "get-cms", version: "1.0.0" },
+          serverInfo: { name: "tapp-cms", version: "1.0.0" },
         }),
       );
       return;
@@ -698,7 +698,7 @@ router.get("/", (_req, res) => {
   res
     .type("text/plain")
     .send(
-      "get CMS — MCP server\n\n" +
+      "tapp CMS, MCP server\n\n" +
         "POST JSON-RPC 2.0 here with:\n" +
         "  Authorization: Bearer pk_get_<your-key>\n\n" +
         "Header auth only — the previous ?key= query-string fallback was\n" +

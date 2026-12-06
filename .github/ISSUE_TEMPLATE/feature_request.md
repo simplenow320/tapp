@@ -1,6 +1,6 @@
 ---
 name: Idea or feature request
-about: Something that would make get better for builders or clients
+about: Something that would make tapp better for builders or clients
 labels: enhancement
 ---
 

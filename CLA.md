@@ -1,6 +1,6 @@
-# get Contributor License Agreement
+# tapp Contributor License Agreement
 
-Thank you for helping build get. This agreement keeps the project healthy: it lets us accept your work, keep it open source, and keep the option to offer get under a commercial license that funds its development.
+Thank you for helping build tapp. This agreement keeps the project healthy: it lets us accept your work, keep it open source, and keep the option to offer tapp under a commercial license that funds its development.
 
 By opening a pull request, or otherwise submitting a contribution to this repository, and checking the box in the pull request template, you ("You") agree to the following with Troy Evans (the "Project Owner"):
 
@@ -14,17 +14,17 @@ You keep the copyright in Your Contribution. This agreement is a license, not a 
 
 ## 3. Copyright license
 
-You grant the Project Owner, and everyone who receives get from the Project Owner, a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable license to reproduce, prepare derivative works of, publicly display, publicly perform, sublicense, and distribute Your Contribution and such derivative works.
+You grant the Project Owner, and everyone who receives tapp from the Project Owner, a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable license to reproduce, prepare derivative works of, publicly display, publicly perform, sublicense, and distribute Your Contribution and such derivative works.
 
-You also agree that the Project Owner may license Your Contribution, as part of get, under any license, including the AGPL-3.0, the MIT License, and proprietary commercial licenses.
+You also agree that the Project Owner may license Your Contribution, as part of tapp, under any license, including the AGPL-3.0, the MIT License, and proprietary commercial licenses.
 
 ## 4. Patent license
 
-You grant the Project Owner, and everyone who receives get from the Project Owner, a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable patent license to make, have made, use, sell, offer to sell, import, and otherwise transfer Your Contribution, where the license applies only to patent claims You can license that are necessarily infringed by Your Contribution alone or by its combination with get.
+You grant the Project Owner, and everyone who receives tapp from the Project Owner, a perpetual, worldwide, non-exclusive, no-charge, royalty-free, irrevocable patent license to make, have made, use, sell, offer to sell, import, and otherwise transfer Your Contribution, where the license applies only to patent claims You can license that are necessarily infringed by Your Contribution alone or by its combination with tapp.
 
 ## 5. Open source promise
 
-Every Contribution accepted into this repository will also stay available under the open source license of the part of get it was added to (see [`LICENSING.md`](./LICENSING.md)).
+Every Contribution accepted into this repository will also stay available under the open source license of the part of tapp it was added to (see [`LICENSING.md`](./LICENSING.md)).
 
 ## 6. What You confirm
 

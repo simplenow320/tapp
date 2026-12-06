@@ -1,6 +1,6 @@
 # Code of conduct
 
-get is built for builders and the clients they serve. Treat everyone here the way you'd want a client to treat you.
+tapp is built for builders and the clients they serve. Treat everyone here the way you'd want a client to treat you.
 
 ## Do
 

@@ -9,7 +9,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { BRAND, tone, line, type, ease, IconTile } from "@/lib/ui";
 
 // Brand rule: the authenticated product UI is white-label.
-// Do NOT import or render any get branding (logo, mascot, wordmark) here.
+// Do NOT import or render any tapp branding (logo, mascot, wordmark) here.
 
 interface AppLayoutProps {
   children: ReactNode;

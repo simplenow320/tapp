@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/hooks/use-toast";
 import { BRAND, tone, line, type, r, inputStyle, PageHeader, Pill, SecondaryButton, PrimaryButton } from "@/lib/ui";
 
-// Brand rule: inside the authenticated product UI. No get branding here.
+// Brand rule: inside the authenticated product UI. No tapp branding here.
 
 const BASE = import.meta.env.BASE_URL.replace(/\/$/, "");
 

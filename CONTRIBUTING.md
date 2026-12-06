@@ -1,6 +1,6 @@
-# Contributing to get
+# Contributing to tapp
 
-get helps builders hand routine website edits to their clients. Every change should make that easier for a builder or a non-technical client.
+tapp helps builders hand routine website edits to their clients. Every change should make that easier for a builder or a non-technical client.
 
 Please read our [Code of Conduct](./CODE_OF_CONDUCT.md).
 

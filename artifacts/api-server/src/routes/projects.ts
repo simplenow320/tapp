@@ -431,7 +431,7 @@ router.post(
           redirect: "manual",
           headers: {
             "User-Agent":
-              "get-install-check/1.0 (+https://get-builder.replit.app)",
+              "tapp-install-check/1.0 (+https://get-builder.replit.app)",
             Accept: "text/html,*/*",
           },
         });

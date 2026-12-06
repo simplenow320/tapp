@@ -324,7 +324,7 @@ function SaveWarningDialog({
 // ---------------------------------------------------------------------------
 
 // Brand rule: this is inside the authenticated product UI — do NOT render
-// any get branding (logo, mascot, wordmark) on this surface.
+// any tapp branding (logo, mascot, wordmark) on this surface.
 
 export default function ClientEditor() {
   const { projectId } = useParams<{ projectId: string }>();

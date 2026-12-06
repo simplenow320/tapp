@@ -1,5 +1,5 @@
 /**
- * Billing for the hosted get service (Stripe).
+ * Billing for the hosted tapp service (Stripe).
  *
  * Billing is OFF unless both STRIPE_SECRET_KEY and STRIPE_PRICE_ID_PRO are
  * set. When off (self-hosted installs, local dev), every user is treated as
