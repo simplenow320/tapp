@@ -404,6 +404,10 @@ export default function LandingPage() {
         >
           Open source on GitHub
         </a>
+        {" "}·{" "}
+        <a href="/privacy" style={{ color: "inherit", textDecoration: "underline" }}>
+          Privacy
+        </a>
       </footer>
     </div>
   );
