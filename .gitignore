@@ -52,3 +52,10 @@ Thumbs.db
 # Replit
 .cache/
 .local/
+
+# attached_assets: keep only brand files in the public repo.
+# The Replit workspace drops build prompts, proposals and dev screenshots
+# into this folder. Ignore all of it so none of that reaches the repo.
+attached_assets/*
+!attached_assets/tapp_logo.png
+!attached_assets/tapp_mascot.png
