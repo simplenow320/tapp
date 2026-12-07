@@ -1737,6 +1737,7 @@ export default function ClientEditor() {
                     onChange={(v) => handleValueChange(field.id, v)}
                     fieldInputStyle={fieldInputStyle}
                     projectId={Number(projectId)}
+                    siteOrigin={project?.lastSeenOrigin}
                   />
                 )}
 
@@ -2244,13 +2245,20 @@ function ImageField({
   onChange,
   fieldInputStyle,
   projectId,
+  siteOrigin,
 }: {
   value: string;
   disabled: boolean;
   onChange: (v: string) => void;
   fieldInputStyle: React.CSSProperties;
   projectId: number;
+  siteOrigin?: string | null;
 }) {
+  // Images scanned from the builder's own site are stored as site-relative
+  // paths ("/static/logo.png") so they never point at a preview host. For
+  // the thumbnail here we resolve them against the site, not this dashboard.
+  const previewSrc =
+    value && /^\/(?!\/)/.test(value) && siteOrigin ? siteOrigin.replace(/\/$/, "") + value : value;
   const fileRef = useRef<HTMLInputElement | null>(null);
   const { toast } = useToast();
   // Same-origin storage routes — proxied to the api-server.
@@ -2303,7 +2311,7 @@ function ImageField({
             }}
           >
             <img
-              src={value}
+              src={previewSrc}
               alt=""
               style={{ width: "100%", height: "100%", objectFit: "cover" }}
             />
