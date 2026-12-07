@@ -313,6 +313,89 @@ function CheckSetupButton({ projectId }: { projectId: string }) {
   );
 }
 
+/**
+ * Shown to builders when the project has no domain yet. Until a domain is
+ * set, any site that copies the public key can report itself as "your site",
+ * so the editor keeps its preview off. One click locks the project to the
+ * site we actually saw it running on.
+ */
+function LockSiteBanner({ projectId, lastSeenOrigin }: { projectId: string; lastSeenOrigin: string | null }) {
+  const { toast } = useToast();
+  const { data: domains, isLoading, refetch } = useListDomains(projectId);
+  const addDomain = useAddDomain();
+  if (isLoading || (domains ?? []).length > 0) return null;
+  let host: string | null = null;
+  try { host = lastSeenOrigin ? new URL(lastSeenOrigin).hostname.toLowerCase() : null; } catch { host = null; }
+  // IPs and localhost can't be locked (only real domains can), so offer
+  // the Domains tab instead of a button that would fail.
+  if (host && (!host.includes(".") || /^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host === "localhost")) host = null;
+  return (
+    <div
+      data-testid="lock-site-banner"
+      style={{
+        display: "flex",
+        alignItems: "center",
+        gap: 14,
+        flexWrap: "wrap",
+        padding: "14px 16px",
+        marginBottom: 24,
+        borderRadius: 14,
+        border: "1px solid rgba(255,215,71,0.6)",
+        background: "rgba(255,215,71,0.12)",
+      }}
+    >
+      <div style={{ flex: "1 1 260px", minWidth: 0 }}>
+        <p style={{ fontSize: type.sm, fontWeight: 600, color: BRAND.ink, margin: 0 }}>
+          This project isn't locked to your site yet
+        </p>
+        <p style={{ fontSize: type.xs, color: tone[600], margin: "3px 0 0", lineHeight: 1.5 }}>
+          {host
+            ? <>We saw it running on <strong>{host}</strong>. Lock it so only that site can use this project. The editor preview turns on once it's locked.</>
+            : "Add your site's domain so only your site can use this project. The editor preview turns on once it's locked."}
+        </p>
+      </div>
+      {host ? (
+        <button
+          data-testid="btn-lock-site-banner"
+          disabled={addDomain.isPending}
+          onClick={() =>
+            addDomain.mutate(
+              { projectId, data: { hostname: host! } },
+              {
+                onSuccess: () => {
+                  refetch();
+                  toast({ title: "Site locked", description: `${host} is now the only site that can use this project.` });
+                },
+                onError: (err: any) =>
+                  toast({ variant: "destructive", title: "Couldn't lock the site", description: err?.message ?? "Try again from the Domains tab." }),
+              },
+            )
+          }
+          style={{
+            flexShrink: 0,
+            padding: "9px 14px",
+            borderRadius: 10,
+            border: "none",
+            background: BRAND.ink,
+            color: BRAND.paper,
+            fontSize: type.sm,
+            fontWeight: 600,
+            cursor: "pointer",
+          }}
+        >
+          {addDomain.isPending ? "Locking…" : `Lock to ${host}`}
+        </button>
+      ) : (
+        <Link href={`/app/projects/${projectId}?tab=domains`}>
+          <span style={{ fontSize: type.sm, fontWeight: 600, color: BRAND.ink, textDecoration: "underline", cursor: "pointer" }}>
+            Add a domain
+          </span>
+        </Link>
+      )}
+    </div>
+  );
+}
+
 function SetupRow({ ok, title, detail }: { ok: boolean; title: string; detail: string }) {
   return (
     <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
@@ -517,6 +600,10 @@ export default function ProjectDetail() {
             </Link>
           </div>
         </div>
+
+        {isAdmin && (
+          <LockSiteBanner projectId={projectId} lastSeenOrigin={(project as any).lastSeenOrigin ?? null} />
+        )}
 
         {/* Tabs — defaultValue can be set via ?tab= so deep links from
             the MCP install snippet (which sends users to ?tab=keys) land

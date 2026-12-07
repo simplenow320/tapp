@@ -3,7 +3,7 @@ import { db, contentFieldsTable, draftsTable, contentSnapshotsTable, projectsTab
 import { eq, and, asc } from "drizzle-orm";
 import { requireAuth, requireProjectAccess, AuthRequest } from "../middlewares/auth";
 import { CreateContentFieldBody, UpdateContentFieldBody } from "@workspace/api-zod";
-import { sanitizeForFieldType } from "../lib/sanitize";
+import { sanitizeFieldValue } from "../lib/sanitize";
 import { logAudit } from "../lib/audit";
 import { FieldLabel, ContentValue, SelectorString, parseIdParam } from "../lib/validation";
 import { publishContentUpdate } from "../lib/content-events";
@@ -12,11 +12,6 @@ import { z } from "zod";
 const router = Router({ mergeParams: true });
 
 const FIELD_TYPES = ["text", "richtext", "image", "url", "number", "boolean"] as const;
-
-/** Pick the right sanitizer based on field type — richtext keeps safe HTML tags. */
-function sanitizeForType(value: string, type: string): string {
-  return sanitizeForFieldType(value, type);
-}
 
 const StrictCreateField = z.object({
   label: FieldLabel,
@@ -47,8 +42,8 @@ function fieldToResponse(f: typeof contentFieldsTable.$inferSelect) {
     selector: f.selector ?? undefined,
     selectors: f.selectors ?? undefined,
     textFp: f.textFp ?? undefined,
-    value: f.value ?? undefined,
-    draftValue: f.draftValue ?? undefined,
+    value: f.value == null ? undefined : sanitizeFieldValue(f.value, f.type),
+    draftValue: f.draftValue == null ? undefined : sanitizeFieldValue(f.draftValue, f.type),
     isLocked: f.isLocked,
     updatedAt: f.updatedAt?.toISOString(),
   };
@@ -98,7 +93,7 @@ router.post("/", requireAuth, requireProjectAccess("admin"), async (req: AuthReq
       selector: parsed.data.selector ?? null,
       selectors: parsed.data.selectors && parsed.data.selectors.length > 0 ? parsed.data.selectors : null,
       textFp: parsed.data.textFp ?? null,
-      value: parsed.data.value ? sanitizeForType(parsed.data.value, parsed.data.type) : null,
+      value: parsed.data.value ? sanitizeFieldValue(parsed.data.value, parsed.data.type) : null,
     })
     .returning();
 
@@ -155,14 +150,14 @@ router.patch(
     if (data.isLocked !== undefined) updatePayload.isLocked = data.isLocked;
     if (data.label !== undefined) updatePayload.label = data.label;
     if (data.value !== undefined)
-      updatePayload.value = data.value === null ? null : sanitizeForType(data.value, field.type);
+      updatePayload.value = data.value === null ? null : sanitizeFieldValue(data.value, field.type);
 
     let sanitizedDraft: string | null = null;
     // Track whether this save bypassed the review queue so the audit log and
     // response copy can reflect what really happened.
     let didAutoPublish = false;
     if (data.draftValue !== undefined) {
-      sanitizedDraft = data.draftValue === null ? null : sanitizeForType(data.draftValue, field.type);
+      sanitizedDraft = data.draftValue === null ? null : sanitizeFieldValue(data.draftValue, field.type);
 
       const isOwnerOrAdmin = ["owner", "admin"].includes(role);
 

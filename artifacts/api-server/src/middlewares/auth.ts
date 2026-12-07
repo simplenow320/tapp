@@ -2,7 +2,7 @@ import { Request, Response, NextFunction } from "express";
 import { db, sessionsTable, usersTable, projectUsersTable } from "@workspace/db";
 import { eq, and } from "drizzle-orm";
 import { hashSessionToken } from "../lib/tokens";
-import { parseIdParam } from "../lib/validation";
+import { createProjectAccessMiddleware } from "./project-access";
 
 export const SESSION_COOKIE_NAME = "gs";
 
@@ -56,45 +56,19 @@ export async function requireAuth(req: AuthRequest, res: Response, next: NextFun
   next();
 }
 
-const ROLE_RANK: Record<string, number> = {
-  owner: 40,
-  admin: 30,
-  editor: 20,
-  viewer: 10,
-};
-
 /**
  * Require the authenticated user to be a member of the project, optionally
  * with at least the given role. Must be mounted after `requireAuth`.
  */
-export function requireProjectAccess(
-  minRole: "viewer" | "editor" | "admin" | "owner" = "viewer",
-) {
-  return async (req: AuthRequest, res: Response, next: NextFunction) => {
-    const projectId = parseIdParam(req.params.projectId);
-    if (!projectId) { res.status(400).json({ error: "Invalid project ID" }); return; }
-    if (!req.userId) { res.status(401).json({ error: "Not authenticated" }); return; }
-
-    const memberships = await db
-      .select()
-      .from(projectUsersTable)
-      .where(
-        and(
-          eq(projectUsersTable.projectId, projectId),
-          eq(projectUsersTable.userId, req.userId),
-        ),
-      );
-    const membership = memberships[0];
-
-    // Same response for "doesn't exist" and "no access" — never leak existence.
-    if (!membership) { res.status(403).json({ error: "Access denied" }); return; }
-
-    const userRank = ROLE_RANK[membership.role] ?? 0;
-    const requiredRank = ROLE_RANK[minRole] ?? 0;
-    if (userRank < requiredRank) {
-      res.status(403).json({ error: `Requires ${minRole} access or higher` }); return;    }
-
-    req.projectRole = membership.role as AuthRequest["projectRole"];
-    next();
-  };
-}
+export const requireProjectAccess = createProjectAccessMiddleware(async (projectId, userId) => {
+  const memberships = await db
+    .select()
+    .from(projectUsersTable)
+    .where(
+      and(
+        eq(projectUsersTable.projectId, projectId),
+        eq(projectUsersTable.userId, userId),
+      ),
+    );
+  return memberships[0];
+});
