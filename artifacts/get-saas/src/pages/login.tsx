@@ -33,7 +33,7 @@ function readNextParam(): string | null {
 const OAUTH_ERROR_MESSAGES: Record<string, string> = {
   oauth_cancelled: "Sign-in was cancelled. You can try again any time.",
   oauth_state:
-    "Your sign-in session expired or was blocked. Please try again — make sure third-party cookies are allowed.",
+    "Your Google sign-in timed out. Click Continue with Google again and finish within 10 minutes.",
   oauth_exchange:
     "Couldn't finish signing in with Google. Please try again in a moment.",
   oauth_unverified:

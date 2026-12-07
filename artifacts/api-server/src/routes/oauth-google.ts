@@ -104,6 +104,24 @@ function safeNextParam(req: Request): string {
  * 2. Mint signed state, set state cookie, redirect to Google.
  */
 router.get("/google", authLimiter, async (req, res) => {
+  // The state cookie must be set on the same host Google redirects back to
+  // (APP_BASE_URL). If someone starts on the www/bare twin, bounce them to
+  // the canonical host first, or the cookie would land on the wrong host and
+  // the callback would fail with oauth_state.
+  try {
+    const canonical = new URL(getAppBaseUrl());
+    const host = req.get("host");
+    if (host && host !== canonical.host) {
+      const twin = canonical.hostname.startsWith("www.")
+        ? canonical.hostname.slice(4)
+        : `www.${canonical.hostname}`;
+      if (host === twin || host === `${twin}${canonical.port ? `:${canonical.port}` : ""}`) {
+        return res.redirect(`${canonical.origin}${req.originalUrl}`);
+      }
+    }
+  } catch {
+    // Bad APP_BASE_URL is reported by lib/origin; carry on.
+  }
   const cfg = loadGoogleOAuthConfig(getRedirectUri());
   if (!cfg) {
     logger.warn("google oauth: not configured");
