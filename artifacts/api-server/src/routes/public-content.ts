@@ -636,14 +636,11 @@ const SCANNER_SCRIPT = /* javascript */ `/*! tapp embed script (formerly get) | 
       setText(el, value);
     }
   }
-  // The one text node that carries an element's words, ignoring decoration
-  // (icon glyphs, svg titles, lone symbols like a check mark). Returns null
-  // when the element has no child elements or its words are spread across
-  // several nodes; callers then fall back to textContent.
-  function mainTextNode(el) {
+  // The text nodes that carry an element's words, ignoring decoration
+  // (icon glyphs, svg titles, lone symbols like a check mark).
+  function wordNodes(el) {
+    var nodes = [];
     try {
-      if (!el.children || !el.children.length) return null;
-      var nodes = [];
       var walker = document.createTreeWalker(el, 4, null); // 4 = SHOW_TEXT
       var n;
       while ((n = walker.nextNode())) {
@@ -660,24 +657,48 @@ const SCANNER_SCRIPT = /* javascript */ `/*! tapp embed script (formerly get) | 
         if (t.length <= 2 && !/[\\p{L}\\p{N}]/u.test(t)) continue; // lone symbol
         nodes.push(n);
       }
-      return nodes.length === 1 ? nodes[0] : null;
-    } catch (e) { return null; }
+    } catch (e) {}
+    return nodes;
+  }
+  // The single text node holding the words, or null when the element has no
+  // child elements or its words are spread across several nodes.
+  function mainTextNode(el) {
+    if (!el.children || !el.children.length) return null;
+    var nodes = wordNodes(el);
+    return nodes.length === 1 ? nodes[0] : null;
   }
   // The editable words of an element, without icon glyphs.
   function textOf(el) {
     var n = mainTextNode(el);
     return String(n ? n.nodeValue : (el.textContent || '')).replace(/\\s+/g, ' ').trim();
   }
-  // Write plain text without wiping out icons or other child elements.
-  // When the element's words live in one text node (e.g. an <li> with a
-  // check icon and a label) we replace just that node and keep the spacing
-  // around it. Otherwise we fall back to textContent, same as before.
+  function writeNode(n, value) {
+    var m = /^(\\s*)[\\s\\S]*?(\\s*)$/.exec(n.nodeValue || '');
+    n.nodeValue = (m ? m[1] : '') + value + (m ? m[2] : '');
+  }
+  // Write plain text without wiping out icons or styled child elements.
+  //  - One word-carrying text node (an <li> with a check icon and a label):
+  //    replace just that node.
+  //  - Several (a price with a small "/month" span beside it): keep every
+  //    piece at the start or end that did not change, and write the rest
+  //    into the one piece that did.
+  //  - Otherwise fall back to textContent, same as before.
   function setText(el, value) {
-    var n = mainTextNode(el);
-    if (n) {
-      var m = /^(\\s*)[\\s\\S]*?(\\s*)$/.exec(n.nodeValue || '');
-      n.nodeValue = (m ? m[1] : '') + value + (m ? m[2] : '');
-      return;
+    if (!el.children || !el.children.length) { el.textContent = value; return; }
+    var ns = wordNodes(el);
+    if (ns.length === 1) { writeNode(ns[0], value); return; }
+    if (ns.length > 1) {
+      var norm = function (s) { return String(s == null ? '' : s).replace(/\\s+/g, ' ').trim(); };
+      var v = norm(value), lo = 0, hi = ns.length - 1, t;
+      while (hi > lo) {
+        t = norm(ns[hi].nodeValue);
+        if (t && v.length > t.length && v.slice(-t.length) === t) { v = norm(v.slice(0, -t.length)); hi--; } else break;
+      }
+      while (lo < hi) {
+        t = norm(ns[lo].nodeValue);
+        if (t && v.length > t.length && v.slice(0, t.length) === t) { v = norm(v.slice(t.length)); lo++; } else break;
+      }
+      if (lo === hi) { writeNode(ns[lo], v); return; }
     }
     el.textContent = value;
   }
@@ -973,7 +994,7 @@ const SCANNER_SCRIPT = /* javascript */ `/*! tapp embed script (formerly get) | 
     );
     var taken = [];
     var bodyIdx = 0, priceIdx = 0;
-    for (var bi = 0; bi < bodyEls.length && taken.length < 24; bi++) {
+    for (var bi = 0; bi < bodyEls.length && taken.length < 80; bi++) {
       var be = bodyEls[bi];
       if (/^H[1-6]$/.test(be.tagName)) continue;      // headings handled above
       if (be.querySelector(BLOCKY)) continue;          // wrapper, not a leaf
@@ -988,7 +1009,8 @@ const SCANNER_SCRIPT = /* javascript */ `/*! tapp embed script (formerly get) | 
       seenText.add(bt);
       taken.push(be);
       var bLabel;
-      if (PRICE_RE.test(bt)) {
+      var beCls = (be.getAttribute && be.getAttribute('class')) || '';
+      if (PRICE_RE.test(bt) || /price|amount/i.test(beCls)) {
         bLabel = priceIdx === 0 ? sectionName + ' Price' : sectionName + ' Price ' + (priceIdx + 1);
         priceIdx++;
       } else {
@@ -1035,7 +1057,9 @@ const SCANNER_SCRIPT = /* javascript */ `/*! tapp embed script (formerly get) | 
       var imgLabel = imgIdx === 0 ? sectionName + ' Image'
                     : sectionName + ' Image ' + (imgIdx + 1);
       var altText = imgs[ii].getAttribute('alt') || '';
-      var imgField = { label: imgLabel, type: 'image', value: absSrc };
+      // Same-site images are stored as site-relative paths, like links, so a
+      // saved image never points back at a preview host.
+      var imgField = { label: imgLabel, type: 'image', value: siteLink(src) || absSrc };
       if (altText) imgField.alt = altText;
       fields.push(imgField);
       labelToElement[imgLabel] = imgs[ii];
@@ -1126,7 +1150,7 @@ const SCANNER_SCRIPT = /* javascript */ `/*! tapp embed script (formerly get) | 
       // Extract current DOM value
       var fvalue;
       if (ftype === 'image') {
-        fvalue = absUrl(el.getAttribute('src') || el.getAttribute('data-src') || '') || '';
+        fvalue = siteLink(el.getAttribute('src') || el.getAttribute('data-src') || '') || '';
       } else if (ftype === 'url') {
         fvalue = siteLink(el.getAttribute('href') || '') || '';
       } else {
@@ -1280,7 +1304,7 @@ const SCANNER_SCRIPT = /* javascript */ `/*! tapp embed script (formerly get) | 
             var sabsSrc = absUrl(ssrc);
             if (sabsSrc && !seenImages.has(sabsSrc)) {
               seenImages.add(sabsSrc);
-              sfields.push({ label: sname + ' Image', type: 'image', value: sabsSrc });
+              sfields.push({ label: sname + ' Image', type: 'image', value: siteLink(ssrc) || sabsSrc });
             }
           }
           sib = sib.nextElementSibling;

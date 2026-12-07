@@ -1315,6 +1315,7 @@ function ContentMapTab({ projectId, canManage }: { projectId: string; canManage:
   // selectedKeys: "sectionIdx:fieldIdx"
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const [applyingSync, setApplyingSync] = useState(false);
+  const [importDone, setImportDone] = useState(0);
   // Bumped after every "Scan my site" run so the connect card re-verifies.
   const [scanVerifyTick, setScanVerifyTick] = useState(0);
 
@@ -1393,16 +1394,34 @@ function ContentMapTab({ projectId, canManage }: { projectId: string; canManage:
         if (selectedKeys.has(`${si}:${fi}`)) toCreate.push(field);
       })
     );
+    setImportDone(0);
+    let done = 0;
     try {
-      await Promise.all(
-        toCreate.map((f) =>
-          apiFetch(`/api/projects/${projectId}/content`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ label: f.label, type: f.type, value: f.value }),
-          })
-        )
-      );
+      // One at a time, in page order. Fields then show up in the editor in
+      // the same order they appear on the page, and a big import (a full
+      // pricing page can be 70+ fields) doesn't trip the API rate limit the
+      // way a burst of parallel requests did. If we do get told to slow
+      // down, wait and pick up where we left off.
+      for (const f of toCreate) {
+        for (let attempt = 0; ; attempt++) {
+          try {
+            await apiFetch(`/api/projects/${projectId}/content`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ label: f.label, type: f.type, value: f.value }),
+            });
+            break;
+          } catch (err: any) {
+            if (attempt < 6 && /too many requests/i.test(err?.message ?? "")) {
+              await new Promise((r) => setTimeout(r, 12_000));
+              continue;
+            }
+            throw err;
+          }
+        }
+        done++;
+        setImportDone(done);
+      }
       toast({
         title: "Fields imported",
         description: `${toCreate.length} field${toCreate.length !== 1 ? "s" : ""} added to your content map.`,
@@ -1411,7 +1430,15 @@ function ContentMapTab({ projectId, canManage }: { projectId: string; canManage:
       setSections([]);
       refetch();
     } catch (err: any) {
-      toast({ variant: "destructive", title: "Import failed", description: err.message });
+      toast({
+        variant: "destructive",
+        title: done > 0 ? "Import stopped part way" : "Import failed",
+        description:
+          done > 0
+            ? `${done} of ${toCreate.length} fields were added. ${err.message}`
+            : err.message,
+      });
+      if (done > 0) refetch();
     } finally {
       setApplyingSync(false);
     }
@@ -1931,7 +1958,7 @@ function ContentMapTab({ projectId, canManage }: { projectId: string; canManage:
               loading={applyingSync}
               disabled={applyingSync || selectedKeys.size === 0}
             >
-              {applyingSync ? "Importing…" : `Import ${selectedKeys.size} field${selectedKeys.size !== 1 ? "s" : ""}`}
+              {applyingSync ? `Importing ${importDone} of ${selectedKeys.size}…` : `Import ${selectedKeys.size} field${selectedKeys.size !== 1 ? "s" : ""}`}
             </PrimaryButton>
             <SecondaryButton size="sm" onClick={() => { setSyncState("idle"); setSections([]); setSelectedKeys(new Set()); }}>
               Discard

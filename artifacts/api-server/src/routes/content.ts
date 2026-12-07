@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { db, contentFieldsTable, draftsTable, contentSnapshotsTable, projectsTable } from "@workspace/db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, asc } from "drizzle-orm";
 import { requireAuth, requireProjectAccess, AuthRequest } from "../middlewares/auth";
 import { CreateContentFieldBody, UpdateContentFieldBody } from "@workspace/api-zod";
 import { sanitizeForFieldType } from "../lib/sanitize";
@@ -57,10 +57,14 @@ function fieldToResponse(f: typeof contentFieldsTable.$inferSelect) {
 // GET / — any member
 router.get("/", requireAuth, requireProjectAccess("viewer"), async (req: AuthRequest, res) => {
   const projectId = parseIdParam(req.params.projectId)!;
+  // Stable order (creation order). Without it Postgres returns rows in heap
+  // order, which changes every time a field is saved, so fields jumped
+  // around in the editor after each edit.
   const fields = await db
     .select()
     .from(contentFieldsTable)
-    .where(eq(contentFieldsTable.projectId, projectId));
+    .where(eq(contentFieldsTable.projectId, projectId))
+    .orderBy(asc(contentFieldsTable.id));
   res.json(fields.map(fieldToResponse));
 });
 
