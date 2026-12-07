@@ -220,7 +220,7 @@ function SaveWarningDialog({
 
         {/* Body */}
         <p style={{ fontSize: type.sm, color: tone[600], lineHeight: 1.65 }}>
-          Saving this will make it visible to everyone visiting the site — usually within a few minutes. Make sure you're happy with it before continuing.
+          Saving this will make it visible to everyone visiting the site, usually within a few minutes. Make sure you're happy with it before continuing.
         </p>
 
         {/* Formatted preview — only for richtext fields, so the user can
@@ -400,30 +400,36 @@ export default function ClientEditor() {
     if (!installCheck || !installCheck.fetched) {
       return { color: tone[300], tip: "Checking your site…", tone: "unknown" };
     }
+    // Clients get plain words and a next step they can take. Builders get
+    // the technical cause. Neither is told "saves won't show" unless tapp
+    // has had no contact with the site at all.
     if (!installCheck.scannerFound) {
       return {
         color: "#ef4444",
-        tip: "Scanner script not installed on your site — saves won't show.",
+        tip: isManager
+          ? "tapp hasn't heard from your site in the last 7 days and couldn't find the script on it. Open the project's Connect tab and click Verify install."
+          : "We can't confirm this site is connected right now. Your change is saved. Let your developer know.",
         tone: "bad",
       };
     }
     if (!installCheck.scannerKeyMatches) {
       return {
         color: "#ef4444",
-        tip: "Scanner is installed but the key doesn't match this project — saves won't show.",
+        tip: isManager
+          ? "The script is on your site, but its key doesn't match this project. Download a fresh tapp-scanner.js from the Connect tab."
+          : "We can't confirm this site is connected right now. Your change is saved. Let your developer know.",
         tone: "bad",
       };
     }
     const fs = installCheck.fieldStatuses.find((f) => f.label === label);
     if (fs && fs.status === "wired") {
-      return { color: "#22c55e", tip: "Wired up — changes will show on your site.", tone: "ok" };
+      return { color: "#22c55e", tip: "Connected. Changes show on your site.", tone: "ok" };
     }
     return {
       color: "#f59e0b",
-      tip:
-        "This field isn't tagged on your site yet. Add data-get-key=\"" +
-        label +
-        "\" to the element you want to update.",
+      tip: isManager
+        ? "tapp hasn't found this field on the pages it has seen. Open the page it lives on, or use Scan my site on the project page to re-import it."
+        : "We haven't found this spot on the site yet. Your change is saved. Let your developer know if it doesn't show.",
       tone: "warn",
     };
   }
@@ -604,6 +610,25 @@ export default function ClientEditor() {
     // fixed timers anywhere in the handshake.
   };
 
+  // A site that refuses to be framed (X-Frame-Options / CSP frame-ancestors)
+  // still fires the iframe "load" event, and because the browser's error page
+  // is cross-origin we can't look inside it, so it used to pass as "loaded"
+  // and the builder stared at a blank box. The scanner announces itself with
+  // get:sdk-ready the moment it runs inside the preview, so if the frame has
+  // "loaded" and we hear nothing for a few seconds, the page isn't really
+  // there. Every scanner build since the first public release sends it.
+  const sdkSeenRef = useRef(false);
+  useEffect(() => {
+    if (iframeStatus === "loading") sdkSeenRef.current = false;
+  }, [iframeStatus]);
+  useEffect(() => {
+    if (!siteUrl || !showPreviewPanel || iframeStatus !== "loaded") return;
+    const t = setTimeout(() => {
+      if (!sdkSeenRef.current) setIframeStatus("blocked");
+    }, 6_000);
+    return () => clearTimeout(t);
+  }, [siteUrl, showPreviewPanel, iframeStatus]);
+
   const reloadIframe = () => {
     const iframe = iframeRef.current;
     if (!iframe) return;
@@ -714,6 +739,7 @@ export default function ClientEditor() {
         // grants nothing by itself — we just (re)run bridge-init and confirm
         // with editor-ready. Everything else stays nonce-gated.
         if (msg.type === "get:sdk-ready") {
+          sdkSeenRef.current = true;
           if (!expectedIframeOrigin) return;
           // Loop guard: the SDK also acks bridge-init with a nonce-bearing
           // sdk-ready. Responding to that ack with another bridge-init would
@@ -1098,12 +1124,11 @@ export default function ClientEditor() {
           const s = savedLabel ? statusForField(savedLabel) : null;
           // Conservative default: if we couldn't resolve the field or have
           // no install-check yet, do NOT claim "now live."
-          let liveDescription = "Saved. We haven't confirmed your site is wired up yet — open it in another tab so we can check.";
-          if (s && s.tone === "bad") liveDescription = "Saved — but " + s.tip;
-          else if (s && s.tone === "warn") liveDescription = "Saved — " + s.tip;
+          let liveDescription = "Your change is saved. Open your site in another tab to see it.";
+          if (s && (s.tone === "bad" || s.tone === "warn")) liveDescription = s.tip;
           else if (s && s.tone === "ok") liveDescription = "Your change is now live.";
           toast({
-            title: isPending ? "Saved — pending review" : "Saved",
+            title: isPending ? "Saved, pending review" : "Saved",
             description: isPending
               ? "The project owner will review before it goes live."
               : liveDescription,
@@ -1332,7 +1357,12 @@ export default function ClientEditor() {
           {showPreviewPanel && siteUrl && ["owner", "admin"].includes(myRole ?? "") && (
             <button
               onClick={() => setEditMode((v) => !v)}
-              title={editMode ? "Exit tag mode" : "Click an element in preview to make it editable"}
+              disabled={iframeStatus === "blocked"}
+              title={
+                iframeStatus === "blocked"
+                  ? "Your site can't be shown in the preview, so click-to-tag isn't available. Use Scan my site on the project page instead."
+                  : editMode ? "Exit tag mode" : "Click an element in preview to make it editable"
+              }
               data-testid="btn-edit-mode"
               style={{
                 display: "inline-flex",
@@ -1342,7 +1372,8 @@ export default function ClientEditor() {
                 borderRadius: 8,
                 border: `1px solid ${editMode ? "#22c55e" : line.base}`,
                 background: editMode ? "#22c55e" : "transparent",
-                cursor: "pointer",
+                opacity: iframeStatus === "blocked" ? 0.45 : 1,
+                cursor: iframeStatus === "blocked" ? "not-allowed" : "pointer",
                 fontSize: type.xs,
                 fontWeight: 600,
                 flexShrink: 0,
@@ -1399,16 +1430,16 @@ export default function ClientEditor() {
               label = "Saved";
             } else if (!installCheck.scannerFound) {
               dot = "#ef4444";
-              label = "Saved — scanner not installed";
+              label = "Saved, site not connected";
             } else {
               const wired = installCheck.fieldStatuses.filter((f) => f.status === "wired").length;
               const total = installCheck.fieldStatuses.length;
               if (total > 0 && wired === 0) {
                 dot = "#ef4444";
-                label = "Saved — no fields tagged on site";
+                label = "Saved, fields not found on site";
               } else if (wired < total) {
                 dot = "#f59e0b";
-                label = `Live on site (${wired}/${total} fields wired)`;
+                label = `Live on site (${wired} of ${total} fields found)`;
               } else {
                 dot = "#22c55e";
                 label = "Live on site";
@@ -1953,8 +1984,10 @@ export default function ClientEditor() {
                     <p style={{ fontSize: type.base, fontWeight: 600, color: BRAND.ink }}>
                       Preview unavailable
                     </p>
-                    <p style={{ fontSize: type.sm, color: tone[500], lineHeight: 1.55, maxWidth: 300 }}>
-                      Your site doesn't allow previews — open it in a new tab instead.
+                    <p style={{ fontSize: type.sm, color: tone[500], lineHeight: 1.55, maxWidth: 320 }}>
+                      {isManager
+                        ? "Your site blocks being shown inside other pages, so the preview and Tag element can't load here. Editing and saving still work. To add more fields, use Scan my site on the project page."
+                        : "This site can't be shown inside the editor. Your edits still save and go live. Open the site in a new tab to see them."}
                     </p>
                     <a
                       href={siteUrl}
@@ -2408,7 +2441,7 @@ function ClientIntroModal({
               Step {step + 1} of 2
             </p>
             <h2 style={{ fontSize: 22, fontWeight: 600, letterSpacing: "-0.02em", lineHeight: 1.25 }}>
-              {step === 0 ? "Welcome — here's what you can edit." : "What happens when you save?"}
+              {step === 0 ? "Welcome. Here's what you can edit." : "What happens when you save?"}
             </h2>
           </div>
           <button
@@ -2426,7 +2459,7 @@ function ClientIntroModal({
         {step === 0 ? (
           <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             <p style={{ fontSize: type.sm, color: tone[600], lineHeight: 1.6 }}>
-              You'll see <strong>{totalFields}</strong> editable {totalFields === 1 ? "area" : "areas"} below — text, images, links, and toggles your team has marked as safe to change. Everything else on the site stays exactly the way it is.
+              You'll see <strong>{totalFields}</strong> editable {totalFields === 1 ? "area" : "areas"} below: text, images, links, and toggles your team has marked as safe to change. Everything else on the site stays exactly the way it is.
             </p>
             {summary && (
               <div style={{

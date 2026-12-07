@@ -168,7 +168,7 @@ function KeyReveal({ keyValue }: { keyValue: string }) {
       >
         <div style={{ width: 7, height: 7, borderRadius: "50%", background: BRAND.yellow }} />
         <span style={{ fontSize: type.xs, fontWeight: 600, color: BRAND.ink }}>
-          Copy now — your key won't be shown again
+          Copy now. Your key won't be shown again
         </span>
       </div>
       <div style={{ padding: "14px 16px", display: "flex", alignItems: "center", gap: 10 }}>
@@ -261,7 +261,7 @@ function KeyValuePair({ secretName, secretValue }: { secretName: string; secretV
       }}
     >
       <div>
-        <p style={cellLabel}>Key — left field</p>
+        <p style={cellLabel}>Key (left field)</p>
         <div style={cellWrap}>
           <code style={codeStyle}>{secretName}</code>
           <button
@@ -275,7 +275,7 @@ function KeyValuePair({ secretName, secretValue }: { secretName: string; secretV
         </div>
       </div>
       <div>
-        <p style={cellLabel}>Value — right field</p>
+        <p style={cellLabel}>Value (right field)</p>
         <div style={cellWrap}>
           <code style={codeStyle}>{secretValue}</code>
           <button
@@ -346,7 +346,7 @@ function ReplitConnectGuide({ keyValue, apiOrigin }: { keyValue: string; apiOrig
           <span style={stepHeadStyle}>Download <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>tapp-scanner.js</code></span>
         </div>
         <p style={stepBodyStyle}>
-          Click the button — your key is already inside the file, no copy-paste needed.
+          Click the button. Your key is already inside the file, no copy-paste needed.
         </p>
         <a
           href={downloadUrl}
@@ -409,7 +409,7 @@ function ReplitConnectGuide({ keyValue, apiOrigin }: { keyValue: string; apiOrig
           </button>
         </div>
         <p style={{ fontSize: type.xs, color: tone[500], marginTop: 8, lineHeight: 1.55 }}>
-          That's it — no Replit Secrets, no restart needed, no fetch calls. Reload your site and the scanner will start syncing content.
+          That's it. No Replit Secrets, no restart, no fetch calls. Reload your site and it starts syncing. If your app serves files from a folder like <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>/static/</code> (Flask and Django do), use that path instead: <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>/static/tapp-scanner.js</code>.
         </p>
       </div>
     </div>
@@ -531,7 +531,7 @@ function getEnvHint(appType: AppType | null) {
 }
 
 function getEnvCode(key: string) {
-  return `GET_PROJECT_KEY=${key}`;
+  return `TAPP_PROJECT_KEY=${key}`;
 }
 
 function getReadCode(apiOrigin: string) {
@@ -539,11 +539,11 @@ function getReadCode(apiOrigin: string) {
 const res = await fetch("${apiOrigin}/api/public/content", {
   method: "POST",
   headers: {
-    Authorization: \`Bearer \${process.env.GET_PROJECT_KEY}\`,
+    Authorization: \`Bearer \${process.env.TAPP_PROJECT_KEY}\`,
     "Content-Type": "application/json",
   },
   // seed: your current hardcoded text so the editor starts populated.
-  // get stores it once — client edits always win over seed values.
+  // tapp stores it once. Client edits always win over seed values.
   body: JSON.stringify({ seed: {
     // "Hero Headline": "Welcome to My App",
     // "Body Text":     "We build great things.",
@@ -579,7 +579,7 @@ function GenericConnectGuide({
   const dropHint =
     appType === "nextjs"
       ? <>Put it in your <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>public/</code> folder. Next.js (and Remix) serve everything in there at the site root.</>
-      : <>Put it in whatever folder your app serves static files from — usually <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>public/</code>, <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>static/</code>, or right next to your main HTML file.</>;
+      : <>Put it in whatever folder your app serves static files from. Usually <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>public/</code>, <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>static/</code>, or right next to your main HTML file.</>;
 
   const headHint =
     appType === "nextjs"
@@ -618,7 +618,7 @@ function GenericConnectGuide({
           <span style={stepHeadStyle}>Download <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>tapp-scanner.js</code></span>
         </div>
         <p style={stepBodyStyle}>
-          Click the button — your key is already inside the file, no copy-paste needed.
+          Click the button. Your key is already inside the file, no copy-paste needed.
         </p>
         <a
           href={downloadUrl}
@@ -677,7 +677,7 @@ function GenericConnectGuide({
           </button>
         </div>
         <p style={{ fontSize: type.xs, color: tone[500], marginTop: 8, lineHeight: 1.55 }}>
-          That's it — no environment variable, no fetch calls, no rebuild needed. Reload your site and the scanner will start syncing content.
+          That's it. No environment variable, no fetch calls, no rebuild. Reload your site and it starts syncing. If your app serves files from a folder like <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>/static/</code> (Flask and Django do), use that path instead: <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>/static/tapp-scanner.js</code>.
         </p>
       </div>
     </div>
@@ -691,15 +691,21 @@ export default function SetupWizard() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
 
+  const [step, setStep] = useState(1);
   const { data: project, isLoading } = useGetProject(projectId, {
-    query: { enabled: !!projectId, queryKey: getGetProjectQueryKey(projectId) },
+    query: {
+      enabled: !!projectId,
+      queryKey: getGetProjectQueryKey(projectId),
+      // On the final screen keep checking whether the site has pinged us, so
+      // "connected" flips on by itself once the builder loads their site.
+      refetchInterval: step === TOTAL_STEPS ? 3000 : false,
+    },
   });
 
   const createFieldMutation = useCreateContentField();
   const createInviteMutation = useCreateInvite();
   const addDomainMutation = useAddDomain();
 
-  const [step, setStep] = useState(1);
   const [state, setState] = useState<WizardState>({
     appType: null,
     generatedKey: null,
@@ -807,7 +813,7 @@ export default function SetupWizard() {
             const url = buildInviteUrl(token);
             setInviteUrl(url);
             navigator.clipboard?.writeText(url).catch(() => {});
-            toast({ title: "Invite ready", description: "Link copied — share it with your client." });
+            toast({ title: "Invite ready", description: "Link copied. Share it with your client." });
           } else {
             toast({ title: "Invite sent" });
             goNext();
@@ -1065,7 +1071,7 @@ export default function SetupWizard() {
               <StepHeader
                 step={3}
                 title="Connect your app"
-                intro="We just made a project key for you. Add it to your environment, then read your live content with one fetch call."
+                intro="We just made a project key for you. It's already inside the file you download below, so there's nothing to copy by hand."
               />
 
               {isGeneratingKey ? (
@@ -1077,7 +1083,7 @@ export default function SetupWizard() {
                 <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
                   <KeyReveal keyValue={state.generatedKey} />
                   <p style={{ fontSize: type.xs, color: tone[500], lineHeight: 1.55, marginTop: -10 }}>
-                    Lost it? You can make a new key any time from the project's Keys tab — your old key stops working when you do.
+                    Lost it? You can make a new key any time from the project's Connect tab. Your old key stops working when you do.
                   </p>
 
                   {state.appType === "replit" ? (
@@ -1135,14 +1141,14 @@ export default function SetupWizard() {
                   }}
                 />
                 <p style={{ fontSize: type.sm, color: BRAND.ink, lineHeight: 1.55 }}>
-                  Keep this key on your server only — never paste it into frontend code that ships to browsers.
+                  This key is made to live in your page. It can read your published content and report what's on the page. It can't log in or edit anything. Add your domain in the next step to lock it to your site.
                 </p>
               </div>
 
               <div style={{ display: "flex", gap: 10 }}>
                 <SecondaryButton onClick={goBack} size="lg">Back</SecondaryButton>
                 <PrimaryButton onClick={goNext} disabled={!state.keyGenerated} size="lg" block>
-                  Done — continue <ChevronRight style={{ width: 16, height: 16 }} />
+                  Done, continue <ChevronRight style={{ width: 16, height: 16 }} />
                 </PrimaryButton>
               </div>
             </div>
@@ -1154,7 +1160,7 @@ export default function SetupWizard() {
               <StepHeader
                 step={4}
                 title="Where does your app live?"
-                intro="Add your app's domain so the editor only loads there. Skip this if you're not sure yet — you can add it later."
+                intro="Add your app's domain so the editor only loads there. Skip this if you're not sure yet. You can add it later."
                 optional
               />
 
@@ -1163,7 +1169,7 @@ export default function SetupWizard() {
                   label="Your app's domain"
                   hint={
                     state.appType === "replit"
-                      ? "Find it in Replit — looks like my-app.replit.app"
+                      ? "Find it in Replit. It looks like my-app.replit.app"
                       : "Your production domain, e.g. mysite.com or app.mysite.com"
                   }
                 >
@@ -1315,7 +1321,7 @@ export default function SetupWizard() {
               <StepHeader
                 step={6}
                 title="Who's editing this site?"
-                intro="We'll email them a private editor link — and copy the link to your clipboard so you can share it directly too. You can invite more people any time from the project page."
+                intro="We'll email them a private editor link and copy the link to your clipboard so you can share it directly too. You can invite more people any time from the project page."
                 optional
               />
 
@@ -1352,7 +1358,7 @@ export default function SetupWizard() {
                         fontWeight: 600,
                       }}
                     >
-                      Emailed to {email} — here's the link too
+                      Emailed to {email}. Here's the link too
                     </p>
                     <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
                       <code
@@ -1381,7 +1387,7 @@ export default function SetupWizard() {
                       </SecondaryButton>
                     </div>
                     <p style={{ fontSize: type.xs, color: tone[500], marginTop: 10, lineHeight: 1.5 }}>
-                      The link expires in 7 days. The email is on its way — share this link too if you want to send it via Slack or Messages.
+                      The link expires in 7 days. The email is on its way. Share this link too if you want to send it via Slack or Messages.
                     </p>
                   </div>
                 )}
@@ -1429,7 +1435,7 @@ export default function SetupWizard() {
                       margin: 0,
                     }}
                   >
-                    You're all set.
+                    {(project as any).lastSeenAt ? "You're all set." : "Almost there."}
                   </h1>
                   <p
                     style={{
@@ -1440,7 +1446,9 @@ export default function SetupWizard() {
                       lineHeight: 1.6,
                     }}
                   >
-                    {project.name} is connected. Your clients can now edit safely.
+                    {(project as any).lastSeenAt
+                      ? `${project.name} is connected. Your clients can now edit safely.`
+                      : `${project.name} is set up. Last step: load your site once so tapp can see it. Then open the project and click Verify install.`}
                   </p>
                 </div>
               </div>
@@ -1448,11 +1456,12 @@ export default function SetupWizard() {
               <Card style={{ width: "100%" }}>
                 {[
                   { label: "Project key",    value: "Generated and ready",                                                done: state.keyGenerated },
-                  { label: "Domain",         value: state.domainAdded ? hostname : "Not set — add later",                done: state.domainAdded },
+                  { label: "Your site",      value: (project as any).lastSeenAt ? "Connected" : "Not seen yet",          done: !!(project as any).lastSeenAt },
+                  { label: "Domain",         value: state.domainAdded ? hostname : "Not set. Add later",                done: state.domainAdded },
                   { label: "Editable areas", value: state.fields.length > 0
                     ? `${state.fields.length} area${state.fields.length > 1 ? "s" : ""}`
-                    : "Not set — add later", done: state.fields.length > 0 },
-                  { label: "Client invite",  value: state.clientInvited ? email : "Not sent — add later",                done: state.clientInvited },
+                    : "Not set. Add later", done: state.fields.length > 0 },
+                  { label: "Client invite",  value: state.clientInvited ? email : "Not sent. Add later",                done: state.clientInvited },
                 ].map((item, i) => (
                   <div
                     key={i}

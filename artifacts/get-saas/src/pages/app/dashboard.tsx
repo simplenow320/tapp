@@ -27,7 +27,7 @@ export default function Dashboard() {
           title="Overview"
           subtitle="Your projects at a glance."
           action={
-            <Link href="/app/projects">
+            <Link href="/app/projects?new=1">
               <PrimaryButton>
                 <Plus style={{ width: 14, height: 14 }} />
                 New project
