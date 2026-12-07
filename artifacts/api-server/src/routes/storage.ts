@@ -2,26 +2,29 @@ import { Router, type IRouter, type Request, type Response } from "express";
 import { Readable } from "stream";
 import { and, eq } from "drizzle-orm";
 import {
-  RequestUploadUrlBody,
   RequestUploadUrlResponse,
 } from "@workspace/api-zod";
 import { db, uploadedObjectsTable, projectUsersTable } from "@workspace/db";
 import { ObjectStorageService, ObjectNotFoundError } from "../lib/objectStorage";
 import { requireAuth, resolveSessionUser, type AuthRequest } from "../middlewares/auth";
+import { createUploadAccessMiddleware, type ValidatedUploadRequest } from "../middlewares/upload-access";
 import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 const objectStorageService = new ObjectStorageService();
 
-// Hard cap to prevent storage-cost abuse via the signed-PUT URL we mint.
-// Editor image fields are the only consumer right now; a 10 MiB ceiling is
-// generous for hero images / logos but small enough to bound damage.
-const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
-const ALLOWED_UPLOAD_PREFIXES = ["image/"];
-
-/** Roles allowed to mint upload URLs against a project. Viewers are read-only
- *  by definition and shouldn't be able to push new bytes into the bucket. */
-const UPLOADER_ROLES = new Set(["owner", "admin", "editor"]);
+const requireUploadAccess = createUploadAccessMiddleware(async (projectId, userId) => {
+  const memberships = await db
+    .select()
+    .from(projectUsersTable)
+    .where(
+      and(
+        eq(projectUsersTable.projectId, projectId),
+        eq(projectUsersTable.userId, userId),
+      ),
+    );
+  return memberships[0]?.role;
+});
 
 /**
  * POST /storage/uploads/request-url
@@ -32,9 +35,8 @@ const UPLOADER_ROLES = new Set(["owner", "admin", "editor"]);
  *
  * Auth-gated AND project-scoped: the signed PUT URL is essentially a write
  * capability against shared GCS storage, so we require a logged-in user who
- * is an editor or higher in the named project. Anonymous or cross-tenant
- * minting would let any visitor (or any unrelated paying user) burn through
- * bucket quota and pollute another tenant's storage namespace.
+ * is an editor or higher in the named project. Only raster image types are
+ * accepted (no SVG, which can carry script), max 10 MB.
  *
  * We record an `uploaded_objects` row at mint time so reads can later
  * enforce per-project ACLs (see GET /storage/objects/* below).
@@ -42,43 +44,10 @@ const UPLOADER_ROLES = new Set(["owner", "admin", "editor"]);
 router.post(
   "/storage/uploads/request-url",
   requireAuth,
+  requireUploadAccess,
   async (req: AuthRequest, res: Response) => {
-    const parsed = RequestUploadUrlBody.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: "Missing or invalid required fields" });
-      return;
-    }
-
-    const { name, size, contentType, projectId } = parsed.data;
-
-    if (typeof size === "number" && size > MAX_UPLOAD_BYTES) {
-      res.status(413).json({ error: "File is too large (max 10 MB)" });
-      return;
-    }
-    if (
-      typeof contentType === "string" &&
-      !ALLOWED_UPLOAD_PREFIXES.some((p) => contentType.startsWith(p))
-    ) {
-      res.status(415).json({ error: "Unsupported file type" });
-      return;
-    }
-
-    // Project membership check. Identical 403 for "no project" and "no
-    // access" so we never leak project existence to an outsider.
-    const memberships = await db
-      .select()
-      .from(projectUsersTable)
-      .where(
-        and(
-          eq(projectUsersTable.projectId, projectId),
-          eq(projectUsersTable.userId, req.userId!),
-        ),
-      );
-    const role = memberships[0]?.role;
-    if (!role || !UPLOADER_ROLES.has(role)) {
-      res.status(403).json({ error: "You can't upload to this project" });
-      return;
-    }
+    const { name, size, contentType, projectId } =
+      (req as AuthRequest & { validatedUpload: ValidatedUploadRequest }).validatedUpload;
 
     try {
       const uploadURL = await objectStorageService.getObjectEntityUploadURL();
@@ -203,6 +172,14 @@ router.get("/storage/objects/*path", async (req: Request, res: Response) => {
 
     res.status(response.status);
     response.headers.forEach((value, key) => res.setHeader(key, value));
+    // These user-uploaded objects can be opened directly on the app's origin.
+    // Keep even legacy/mislabelled active formats in a sandboxed document
+    // context instead of letting uploaded markup inherit the dashboard origin.
+    res.setHeader(
+      "Content-Security-Policy",
+      "sandbox; default-src 'none'; img-src data: https:; style-src 'unsafe-inline'",
+    );
+    res.setHeader("X-Content-Type-Options", "nosniff");
 
     if (response.body) {
       const nodeStream = Readable.fromWeb(response.body as ReadableStream<Uint8Array>);

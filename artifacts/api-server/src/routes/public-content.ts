@@ -1,10 +1,13 @@
 import { Router, type IRouter, type Request } from "express";
 import { z } from "zod";
 import { db, contentFieldsTable, contentSnapshotsTable, projectsTable } from "@workspace/db";
-import { eq, sql } from "drizzle-orm";
+import { and, eq, isNull, or, sql } from "drizzle-orm";
 import { requireProjectKey, type ProjectKeyRequest } from "../middlewares/project-key-auth";
-import { sanitizeContent, sanitizeForFieldType } from "../lib/sanitize";
+import { sanitizeContent, sanitizeFieldValue } from "../lib/sanitize";
+import { getAppBaseUrl } from "../lib/origin";
 import { subscribeContentUpdates } from "../lib/content-events";
+import { logAudit } from "../lib/audit";
+import { TRUSTED_BRIDGE_INIT_GUARD } from "../lib/security-policy";
 
 const router: IRouter = Router();
 
@@ -30,12 +33,6 @@ const MAX_SNAPSHOT_SECTIONS = 50;
 const MAX_SNAPSHOT_FIELDS_PER_SECTION = 200;
 const MAX_SNAPSHOT_VALUE_LEN = 10_000;
 const MAX_PAGE_URL_LEN = 2048;
-
-/** Choose the right sanitizer for a given field type — richtext keeps a safe
- *  HTML allowlist; everything else gets stripped to plain text. */
-function sanitizeForType(value: string, type: string): string {
-  return sanitizeForFieldType(value, type);
-}
 
 /** Strip a caller-supplied page URL down to scheme://host[:port]/path — drops
  *  query strings (which routinely carry session ids / tokens / PII) and any
@@ -134,7 +131,7 @@ function buildContentMap(fields: typeof contentFieldsTable.$inferSelect[]) {
   }> = {};
   for (const f of fields) {
     content[f.label] = {
-      value: f.value ?? null,
+      value: f.value == null ? null : sanitizeFieldValue(f.value, f.type),
       type: f.type,
       selector: f.selector ?? null,
       selectors: f.selectors ?? null,
@@ -170,7 +167,10 @@ function recordPing(projectId: number, req: Request): void {
   db.update(projectsTable)
     .set({
       lastSeenAt: new Date(),
-      lastSeenOrigin: origin,
+      // A call with no Origin/Referer (curl, a server) must not wipe the
+      // site address we already know. The editor only trusts this value
+      // for its preview once the builder has locked it in as a domain.
+      ...(origin ? { lastSeenOrigin: origin } : {}),
       // "draft" just means "not connected yet". The first ping from the
       // builder's site is the moment the project goes live, so promote it.
       // Archived projects stay archived.
@@ -224,12 +224,21 @@ router.post("/content", requireProjectKey, async (req: ProjectKeyRequest, res) =
   // still empty, and (c) have a non-empty seed value supplied. Sanitize
   // every accepted value per the field's declared type so a richtext seed
   // can't smuggle <script> through to the browser via innerHTML.
+  // The project key sits in the page source, so anyone can call this. A
+  // seed writes straight to the live value, so it is only allowed for the
+  // moment it exists for: first setup. A field can be seeded once, within
+  // a day of being created, and only from a browser (Origin/Referer set).
+  // After that, only the builder or client can change it in the editor.
+  const SEED_WINDOW_MS = 24 * 60 * 60 * 1000;
+  const seedOrigin = safeOrigin(req);
   const toSeed: { id: number; label: string; sanitized: string }[] = [];
   for (const f of fields) {
+    if (!seedOrigin) break;
     if (f.value != null && f.value !== "") continue;
+    if (!f.createdAt || Date.now() - new Date(f.createdAt).getTime() > SEED_WINDOW_MS) continue;
     const supplied = rawSeed[f.label];
     if (typeof supplied !== "string" || supplied.trim() === "") continue;
-    const sanitized = sanitizeForType(supplied, f.type);
+    const sanitized = sanitizeFieldValue(supplied, f.type);
     if (sanitized === "") continue;
     toSeed.push({ id: f.id, label: f.label, sanitized });
   }
@@ -240,9 +249,30 @@ router.post("/content", requireProjectKey, async (req: ProjectKeyRequest, res) =
         db
           .update(contentFieldsTable)
           .set({ value: s.sanitized })
-          .where(eq(contentFieldsTable.id, s.id)),
+          // Re-check emptiness in the UPDATE so two racing seeds can't both win.
+          .where(
+            and(
+              eq(contentFieldsTable.id, s.id),
+              or(isNull(contentFieldsTable.value), eq(contentFieldsTable.value, "")),
+            ),
+          ),
       ),
     );
+    // Leave a trail the builder can see in Activity.
+    const owner = (
+      await db.select({ ownerId: projectsTable.ownerId }).from(projectsTable).where(eq(projectsTable.id, projectId))
+    )[0];
+    for (const s of toSeed) {
+      if (!owner) break;
+      void logAudit({
+        projectId,
+        userId: owner.ownerId,
+        userName: `Your site (${seedOrigin})`,
+        action: "filled in starting text for",
+        fieldLabel: s.label,
+        newValue: s.sanitized,
+      });
+    }
     const byId = new Map(toSeed.map((s) => [s.id, s.sanitized]));
     for (const f of fields) {
       const v = byId.get(f.id);
@@ -282,7 +312,7 @@ router.post("/content/snapshot", requireProjectKey, async (req: ProjectKeyReques
       ...f,
       label: sanitizeContent(f.label),
       type: sanitizeContent(f.type),
-      value: f.value == null ? f.value : sanitizeForType(f.value, f.type),
+      value: f.value == null ? f.value : sanitizeFieldValue(f.value, f.type),
       selector: f.selector ? sanitizeContent(f.selector) : f.selector,
     })),
   }));
@@ -511,13 +541,15 @@ router.get("/scanner-download", (req, res) => {
  * served script.
  */
 function buildScannerScript(opts?: { key: string; apiOrigin: string }): string {
+  const trustedParentOrigin = new URL(getAppBaseUrl()).origin;
   const bootstrap = opts
-    ? `var key = ${JSON.stringify(opts.key)};\n  var origin = ${JSON.stringify(opts.apiOrigin)};`
+    ? `var key = ${JSON.stringify(opts.key)};\n  var origin = ${JSON.stringify(opts.apiOrigin)};\n  var trustedParentOrigin = ${JSON.stringify(trustedParentOrigin)};`
     : `var scriptEl = document.querySelector('script[src*="scanner.js"][data-key]');
   if (!scriptEl) { console.warn('[tapp] Scanner: missing script tag or data-key.'); return; }
   var key = scriptEl.getAttribute('data-key');
   if (!key || !key.startsWith('pk_')) { console.warn('[tapp] Scanner: invalid data-key.'); return; }
-  var origin = new URL(scriptEl.src).origin;`;
+  var origin = new URL(scriptEl.src).origin;
+  var trustedParentOrigin = ${JSON.stringify(trustedParentOrigin)};`;
   return SCANNER_SCRIPT.replace("/*__BOOTSTRAP__*/", bootstrap);
 }
 
@@ -1545,13 +1577,11 @@ const SCANNER_SCRIPT = /* javascript */ `/*! tapp embed script (formerly get) | 
         if (!msg || typeof msg.type !== 'string') return;
 
         // ── Bridge handshake from the get editor ──────────────────────────
-        // The very first thing the editor sends is a get:bridge-init with a
-        // per-mount nonce. We trust evt.origin here (it's wherever the
-        // parent really is) and store both for later auth — but only when
-        // we are actually framed, since stand-alone pages should not
-        // accept any "parent" instructions.
+        // Only the configured dashboard origin may initialize the bridge.
+        // Accepting any parent's self-chosen nonce would let arbitrary sites
+        // control the scanner whenever they iframe a client site.
         if (msg.type === 'get:bridge-init' && window.self !== window.top) {
-          if (typeof msg.nonce === 'string' && msg.nonce.length > 0) {
+          if (${TRUSTED_BRIDGE_INIT_GUARD}) {
             parentOrigin = evt.origin;
             bridgeNonce = msg.nonce;
             // Explicit handshake step 1 (SDK_READY): acknowledge the bridge

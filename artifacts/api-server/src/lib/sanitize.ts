@@ -13,6 +13,25 @@ export function sanitizeContent(input: string | undefined | null): string {
   });
 }
 
+const SAFE_URL_PROTOCOLS = new Set(["http:", "https:", "mailto:", "tel:"]);
+
+/**
+ * Keep URL/image fields from storing executable schemes. Relative URLs and
+ * normal web/contact links remain supported; controls are rejected because
+ * browsers may normalize them while parsing a scheme.
+ */
+export function sanitizeUrlContent(input: string | undefined | null): string {
+  const value = input?.trim() ?? "";
+  if (!value || /[\u0000-\u001f\u007f]/.test(value)) return "";
+
+  try {
+    const parsed = new URL(value, "https://get.invalid");
+    return SAFE_URL_PROTOCOLS.has(parsed.protocol.toLowerCase()) ? value : "";
+  } catch {
+    return "";
+  }
+}
+
 /**
  * Sanitize rich-text HTML: keep a safe allowlist of formatting tags and strip
  * everything else. Used for `richtext`-type fields so clients can use bold,
@@ -47,6 +66,14 @@ export function sanitizeRichContent(input: string | undefined | null): string {
       return undefined;
     },
   });
+}
+
+/** Sanitize stored content according to the field's rendering behavior. */
+export function sanitizeFieldValue(input: string | undefined | null, type: string): string {
+  if (!input) return "";
+  if (type === "richtext") return sanitizeRichContent(input);
+  if (type === "url" || type === "image") return sanitizeUrlContent(input);
+  return sanitizeContent(input);
 }
 
 /**

@@ -235,13 +235,22 @@ router.get("/google/callback", authLimiter, async (req, res) => {
           // silently overwrite the linkage.
           throw new OAuthConflictError("email_already_linked", byEmail.id);
         }
+        // Google just proved this person owns the email. Sign-up with a
+        // password never checked that, so someone else could have made this
+        // account first (pre-registration takeover). Drop any password set
+        // before the email was proven, and end every existing session, so
+        // only the real owner holds the account. A legit user can set a new
+        // password any time with "Forgot password" (which also proves the
+        // email).
+        const hadPassword = Boolean(byEmail.passwordHash);
         const [updated] = await tx
           .update(usersTable)
-          .set({ googleSub: profile.sub })
+          .set({ googleSub: profile.sub, ...(hadPassword ? { passwordHash: null } : {}) })
           .where(eq(usersTable.id, byEmail.id))
           .returning();
+        await tx.delete(sessionsTable).where(eq(sessionsTable.userId, byEmail.id));
         logger.info(
-          { audit: true, userId: updated.id, action: "google_link" },
+          { audit: true, userId: updated.id, action: "google_link", clearedPassword: hadPassword },
           "audit",
         );
         return updated;

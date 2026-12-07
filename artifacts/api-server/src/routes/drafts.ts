@@ -6,6 +6,7 @@ import { publishLimiter } from "../middlewares/rate-limit";
 import { logAudit } from "../lib/audit";
 import { parseIdParam } from "../lib/validation";
 import { publishContentUpdate } from "../lib/content-events";
+import { sanitizeFieldValue } from "../lib/sanitize";
 
 const router = Router({ mergeParams: true });
 
@@ -67,9 +68,10 @@ router.post(
         throw new Error("FIELD_GONE");
       }
 
+      const safeValue = sanitizeFieldValue(draft.value, fields[0].type);
       await tx
         .update(contentFieldsTable)
-        .set({ value: draft.value, draftValue: null })
+        .set({ value: safeValue, draftValue: null })
         .where(
           and(
             eq(contentFieldsTable.id, draft.fieldId),
@@ -87,7 +89,7 @@ router.post(
         // Another concurrent publish/reject won the race.
         throw new Error("ALREADY_RESOLVED");
       }
-      return row;
+      return { ...row, value: safeValue };
     }).catch((err: Error) => {
       if (err.message === "FIELD_GONE") return { __error: 404, message: "Source field no longer exists" } as const;
       if (err.message === "ALREADY_RESOLVED") return { __error: 409, message: "Draft is no longer pending" } as const;

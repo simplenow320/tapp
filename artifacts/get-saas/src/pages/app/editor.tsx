@@ -5,6 +5,8 @@ import {
   useUpdateContentField,
   useCreateContentField,
   useGetProject,
+  useListDomains,
+  useAddDomain,
   getGetProjectQueryKey,
   getListContentFieldsQueryKey,
 } from "@workspace/api-client-react";
@@ -486,7 +488,41 @@ export default function ClientEditor() {
     setManualUrlError("");
   }
 
-  const siteUrl: string | null = project?.lastSeenOrigin ?? (manualUrl || null);
+  // The preview (and the editor bridge, which can save edits with the
+  // signed-in user's rights) only ever loads a site the builder has locked
+  // in as theirs. lastSeenOrigin is reported by whoever holds the public
+  // project key, so on its own it is not proof the page is the builder's.
+  const { data: projectDomains, refetch: refetchDomains } = useListDomains(projectId);
+  const seenHost = useMemo(() => {
+    try { return project?.lastSeenOrigin ? new URL(project.lastSeenOrigin).hostname.toLowerCase() : null; }
+    catch { return null; }
+  }, [project?.lastSeenOrigin]);
+  const seenLocked = useMemo(() => {
+    if (!seenHost) return false;
+    return (projectDomains ?? []).some((d: { hostname: string }) => {
+      const h = String(d.hostname || "").toLowerCase().replace(/^\*\./, "");
+      return seenHost === h || seenHost.endsWith("." + h);
+    });
+  }, [seenHost, projectDomains]);
+  const needsLock = !!project?.lastSeenOrigin && !seenLocked && !manualUrl;
+  // Only real domains can be locked. On localhost or a bare IP the builder
+  // adds a domain from the Domains tab instead.
+  const seenLockable = !!seenHost && seenHost.includes(".") && !/^\d{1,3}(\.\d{1,3}){3}$/.test(seenHost);
+  const siteUrl: string | null = (seenLocked ? project?.lastSeenOrigin ?? null : null) ?? (manualUrl || null);
+  const addDomain = useAddDomain();
+  const lockSeenSite = () => {
+    if (!seenHost) return;
+    addDomain.mutate(
+      { projectId, data: { hostname: seenHost } },
+      {
+        onSuccess: () => {
+          refetchDomains();
+          toast({ title: "Site locked", description: `${seenHost} is now the only site that can use this project.` });
+        },
+        onError: (err: any) => toast({ variant: "destructive", title: "Couldn't lock the site", description: err?.message ?? "Try again from the Domains tab." }),
+      },
+    );
+  };
   const showPreviewPanel = windowWidth >= 900;
 
   // "loading" while the iframe is fetching; "loaded" on success;
@@ -1852,7 +1888,53 @@ export default function ClientEditor() {
               background: tone[50],
             }}
           >
-            {!siteUrl ? (
+            {!siteUrl && needsLock ? (
+              /* Site has connected but isn't locked in as the builder's yet */
+              <div
+                data-testid="preview-needs-lock"
+                style={{
+                  flex: 1,
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  padding: 40,
+                  gap: 12,
+                  textAlign: "center",
+                }}
+              >
+                <p style={{ fontSize: type.base, fontWeight: 600, color: BRAND.ink }}>
+                  {isManager ? "Lock your site to turn on the preview" : "Preview is off for now"}
+                </p>
+                <p style={{ fontSize: type.sm, color: tone[500], lineHeight: 1.55, maxWidth: 340 }}>
+                  {isManager
+                    ? seenLockable
+                      ? <>We saw this project running on <strong>{seenHost}</strong>. Is that your site? Locking it means only that site can use this project, and the preview turns on.</>
+                      : <>Add your site's domain in the project's Domains tab. The preview turns on once it's locked.</>
+                    : "Your edits still save and go live. Open the site in a new tab to see them."}
+                </p>
+                {isManager && seenLockable && (
+                  <button
+                    data-testid="btn-lock-site"
+                    onClick={lockSeenSite}
+                    disabled={addDomain.isPending}
+                    style={{
+                      marginTop: 4,
+                      fontSize: type.sm,
+                      fontWeight: 600,
+                      color: "#fff",
+                      background: BRAND.ink,
+                      padding: "9px 16px",
+                      borderRadius: 10,
+                      border: "none",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {addDomain.isPending ? "Locking…" : `Yes, lock to ${seenHost}`}
+                  </button>
+                )}
+              </div>
+            ) : !siteUrl ? (
               /* No URL yet — site hasn't connected */
               <div
                 style={{
@@ -2096,8 +2178,11 @@ function RichTextField({
   useEffect(() => {
     const el = editableRef.current;
     if (!el || isFocused.current) return;
-    if (el.innerHTML !== value) {
-      el.innerHTML = value;
+    // Clean again in the browser before it touches the DOM. The server
+    // already sanitizes, but a value can also come from a local autosave.
+    const safe = sanitizeRichClient(value);
+    if (el.innerHTML !== safe) {
+      el.innerHTML = safe;
     }
   }, [value]);
 
