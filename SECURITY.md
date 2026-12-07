@@ -10,7 +10,7 @@ Please include what you found, how to reproduce it, and what an attacker could d
 
 ## What is in scope
 
-- The hosted service at get-builder.replit.app
+- The hosted service at tapppro.com
 - The code in this repository, including the embed script
 
 Thank you for helping keep builders and their clients safe.

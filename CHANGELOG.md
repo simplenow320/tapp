@@ -7,6 +7,7 @@ All notable changes to tapp. Versions follow [Semantic Versioning](https://semve
 ### Changed
 - Renamed the project from **get** to **tapp**, with a new logo and mascot. Developers kept reading "get" as "git".
 - Downloaded embed script is now `tapp-scanner.js`. Sites already using `get-scanner.js` keep working with no changes. HTML attributes such as `data-get-key` are unchanged on purpose.
+- The hosted service moved to [tapppro.com](https://www.tapppro.com). Docs and examples now point there.
 
 ## [1.0.0] - Unreleased
 
