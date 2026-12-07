@@ -32,7 +32,11 @@ export default function Projects() {
   const { toast } = useToast();
   const { data: projects, isLoading, refetch } = useListProjects();
   const createMutation = useCreateProject();
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  // ?new=1 (from the Overview "New project" button) opens the create form
+  // right away instead of making the builder click a second time.
+  const [isDialogOpen, setIsDialogOpen] = useState(
+    () => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("new") === "1",
+  );
 
   const form = useForm<z.infer<typeof createProjectSchema>>({
     resolver: zodResolver(createProjectSchema),
@@ -92,7 +96,7 @@ export default function Projects() {
                     Create a project
                   </DialogTitle>
                   <DialogDescription style={{ fontSize: type.sm, color: tone[500], marginTop: 4 }}>
-                    Name it now — you'll connect your app and add fields next.
+                    Name it now. You'll connect your app and add fields next.
                   </DialogDescription>
                 </DialogHeader>
                 <Form {...form}>

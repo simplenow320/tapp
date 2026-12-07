@@ -196,7 +196,7 @@ function CheckSetupButton({ projectId }: { projectId: string }) {
                 <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
                   {!result.siteUrl && (
                     <div style={{ background: "#fef3c7", padding: 12, borderRadius: 8, fontSize: type.sm, color: "#854d0e" }}>
-                      We don't know your site URL yet. Install the scanner script and load your site once — then come back here.
+                      We don't know your site URL yet. Install the scanner script and load your site once, then come back here.
                     </div>
                   )}
 
@@ -384,13 +384,20 @@ export default function ProjectDetail() {
   const isOwner = myRole === "owner";
   const isAdmin = isOwner || myRole === "admin";
 
+  // Builders (owner/admin) get the full toolbox. Clients (editor/viewer) only
+  // see what they can act on: the content and any drafts waiting on review.
+  // Install code, keys, domains and the team list are builder business.
   const tabs = [
     { value: "content",  icon: Database,    label: "Content"  },
-    { value: "clients",  icon: Users,       label: "Clients"  },
-    { value: "domains",  icon: Globe,       label: "Domains"  },
+    ...(isAdmin ? [
+      { value: "clients",  icon: Users,       label: "Clients"  },
+      { value: "domains",  icon: Globe,       label: "Domains"  },
+    ] : []),
     { value: "drafts",   icon: FileEdit,    label: "Drafts"   },
-    { value: "keys",     icon: KeyRound,    label: "Connect"  },
-    { value: "activity", icon: ActivityIcon,label: "Activity" },
+    ...(isAdmin ? [
+      { value: "keys",     icon: KeyRound,    label: "Connect"  },
+      { value: "activity", icon: ActivityIcon,label: "Activity" },
+    ] : []),
     // Settings holds rename + delete; owners only.
     ...(isOwner ? [{ value: "settings", icon: Settings, label: "Settings" }] : []),
   ];
@@ -446,8 +453,13 @@ export default function ProjectDetail() {
               >
                 {project.name}
               </h1>
-              <Pill variant={(project.status as any) || "archived"}>{project.status}</Pill>
-              <LastSeenBadge at={(project as any).lastSeenAt} />
+              {/* "Draft" only means "not connected yet". Once the site has
+                  pinged us the last-seen badge tells the real story, so we
+                  don't show Draft and Live side by side. */}
+              {!(project.status === "draft" && (project as any).lastSeenAt) && (
+                <Pill variant={(project.status as any) || "archived"}>{project.status}</Pill>
+              )}
+              {isAdmin && <LastSeenBadge at={(project as any).lastSeenAt} />}
               {/* Read-only badge for non-managers so they understand why the
                   destructive controls are missing instead of thinking the UI
                   is broken. */}
@@ -478,7 +490,7 @@ export default function ProjectDetail() {
           <div style={{ display: "flex", gap: 8, flexShrink: 0, marginTop: 2 }}>
             {/* Check setup hits an editor+ endpoint — hide the button for
                 viewers so they don't get a 403 toast on click. */}
-            {myRole !== "viewer" && <CheckSetupButton projectId={projectId} />}
+            {isAdmin && <CheckSetupButton projectId={projectId} />}
             <Link href={`/app/editor/${projectId}`}>
               <button
                 data-testid="button-open-editor"
@@ -546,11 +558,11 @@ export default function ProjectDetail() {
 
           <div style={{ marginTop: 28 }}>
             <TabsContent value="content"><ContentMapTab projectId={project.id} canManage={isAdmin} /></TabsContent>
-            <TabsContent value="clients"><ClientsTab projectId={project.id} canManage={isAdmin} /></TabsContent>
-            <TabsContent value="domains"><DomainsTab projectId={project.id} canManage={isAdmin} /></TabsContent>
+            {isAdmin && <TabsContent value="clients"><ClientsTab projectId={project.id} canManage={isAdmin} /></TabsContent>}
+            {isAdmin && <TabsContent value="domains"><DomainsTab projectId={project.id} canManage={isAdmin} /></TabsContent>}
             <TabsContent value="drafts"><DraftsTab projectId={project.id} canManage={isAdmin} autoPublish={(project as any).autoPublish ?? true} /></TabsContent>
-            <TabsContent value="keys"><KeysTab projectId={project.id} canManage={isAdmin} /></TabsContent>
-            <TabsContent value="activity"><ActivityTab projectId={project.id} /></TabsContent>
+            {isAdmin && <TabsContent value="keys"><KeysTab projectId={project.id} canManage={isAdmin} /></TabsContent>}
+            {isAdmin && <TabsContent value="activity"><ActivityTab projectId={project.id} /></TabsContent>}
             {isOwner && (
               <TabsContent value="settings"><SettingsTab project={project} /></TabsContent>
             )}
@@ -608,42 +620,42 @@ function ScannerSetupCard({
           "text element (heading or paragraph)";
         return `  - "${f.label}" → find the ${elementHint} for this content → add: data-get-key="${f.label}"`;
       }).join("\n")
-    : "  (No fields yet — add fields in the Fields tab first, then come back for the full prompt.)";
+    : "  (No fields yet. Add fields in the Fields tab first, then come back for the full prompt.)";
 
   const replitPrompt = firstKey
-    ? `Set up the tapp CMS in my Replit app. Be surgical — only add exactly what is listed. Do not change anything else.\n\n` +
+    ? `Set up the tapp CMS in my Replit app. Be surgical. Only add exactly what is listed. Do not change anything else.\n\n` +
 
-      `STEP 1 — PLAN FIRST (do not touch any files yet)\n` +
+      `STEP 1: PLAN FIRST (do not touch any files yet)\n` +
       `Find:\n` +
       `  a) My main HTML file (usually index.html or a template that wraps every page)\n` +
       `  b) The element for each content area listed in Step 3\n\n` +
       `Show me your plan as a numbered list before making any changes:\n` +
-      `  1. File: [name], around line [n] — will insert script tag before </body>\n` +
-      `  2. File: [name], around line [n] — will add data-get-key="..." to <element>\n` +
+      `  1. File: [name], around line [n]: will insert script tag before </body>\n` +
+      `  2. File: [name], around line [n]: will add data-get-key="..." to <element>\n` +
       `  (one line per change)\n\n` +
       `Do not edit anything until the plan is shown.\n\n` +
 
-      `STEP 2 — Add the scanner script\n` +
+      `STEP 2: Add the scanner script\n` +
       `Insert this exact block on a new line just before </body>. Do not add extra blank lines. Do not reformat surrounding code.\n\n` +
       `<script\n  src="${scannerUrl}"\n  data-key="INSERT_KEY_HERE"\n  defer\n></script>\n\n` +
       `For INSERT_KEY_HERE:\n` +
-      `- Server-rendered app (Express + EJS, Handlebars, etc.) → use process.env.GET_PROJECT_KEY\n` +
-      `- Static HTML → paste the value of GET_PROJECT_KEY from Replit Secrets directly (it starts with "${firstKey.keyPrefix}")\n\n` +
+      `- Server-rendered app (Express + EJS, Handlebars, etc.) → use process.env.TAPP_PROJECT_KEY\n` +
+      `- Static HTML → paste the value of TAPP_PROJECT_KEY from Replit Secrets directly (it starts with "${firstKey.keyPrefix}")\n\n` +
 
-      `STEP 3 — Tag the content areas\n` +
+      `STEP 3: Tag the content areas\n` +
       `For each item below, add ONLY the data-get-key attribute to the matching element. Do not change the element's text, tag name, class, id, style, or any other existing attribute.\n\n` +
       fieldLines + `\n\n` +
-      `The value must match exactly — same spelling, same capitals.\n` +
+      `The value must match exactly. Same spelling, same capitals.\n` +
       `If you are unsure which element matches, stop and ask. Do not guess.\n\n` +
 
-      `STEP 4 — Verify your own work\n` +
+      `STEP 4: Verify your own work\n` +
       `After every single change:\n` +
       `  a) Read back the changed line with 2 lines of context above and below it\n` +
       `  b) Confirm the tag or attribute is present and spelled correctly\n\n` +
       `When fully done, report exactly:\n` +
       `  "Done. Changed [N] lines across [M] file(s): [list each file and what was added]"\n\n` +
 
-      `STRICT RULES — never break these:\n` +
+      `STRICT RULES. Never break these:\n` +
       `- Do not reformat, re-indent, or add whitespace anywhere outside the new lines\n` +
       `- Do not rename, move, or delete any file\n` +
       `- Do not modify any element's existing attributes, text, or styles\n` +
@@ -675,18 +687,24 @@ function ScannerSetupCard({
     try {
       const fresh = await apiFetch(`/api/projects/${projectId}`) as any;
       baselineAt = fresh?.lastSeenAt ?? null;
-    } catch { /* network issue — just use 0 baseline */ }
+    } catch { /* network issue. Just use 0 baseline */ }
     const baselineMs = baselineAt ? new Date(baselineAt).getTime() : 0;
     setVerify({ kind: "polling", baselineMs, attempts: 0 });
 
-    // Poll up to ~10s.
+    // The copy says "open your site, then click this", so the ping usually
+    // lands BEFORE the click. An open tab pings on load and then every 60s,
+    // so a ping in the last 2 minutes means the script is running right now.
+    const FRESH_MS = 2 * 60 * 1000;
+    const clickedAt = Date.now();
+
+    // Poll up to ~20s for a new ping if we don't already have a fresh one.
     const startedAt = Date.now();
     const tick = async () => {
       try {
         const proj = await apiFetch(`/api/projects/${projectId}`) as any;
         const at = proj?.lastSeenAt as string | null | undefined;
         const atMs = at ? new Date(at).getTime() : 0;
-        if (at && atMs > baselineMs) {
+        if (at && (atMs > baselineMs || clickedAt - atMs < FRESH_MS)) {
           // Script is alive — now check which fields the scanner actually found.
           // The snapshot stores exactly what data-get-key labels were on the page.
           let fieldResults: FieldCheckResult[] | null = null;
@@ -706,11 +724,11 @@ function ScannerSetupCard({
                 found: foundLabels.has(f.label),
               }));
             }
-          } catch { /* no snapshot yet — skip field check */ }
+          } catch { /* no snapshot yet. Skip field check */ }
           setVerify({ kind: "ok", at, fieldResults });
           return;
         }
-        if (Date.now() - startedAt >= 10_000) {
+        if (Date.now() - startedAt >= 20_000) {
           setVerify({ kind: "fail", lastSeen: at ?? null });
           return;
         }
@@ -719,7 +737,7 @@ function ScannerSetupCard({
         setVerify({ kind: "fail", lastSeen: null });
       }
     };
-    setTimeout(tick, 1200);
+    setTimeout(tick, 300);
   };
 
   // Re-run verification when the parent signals (e.g. after "Scan my site"),
@@ -835,7 +853,7 @@ function ScannerSetupCard({
               Connect your site
             </p>
             <p style={{ fontSize: type.sm, color: tone[500], lineHeight: 1.6 }}>
-              Three ways to install — pick whichever fits your setup.
+              Three ways to install. Pick whichever fits your setup.
             </p>
           </div>
           {onDismiss && (
@@ -860,7 +878,7 @@ function ScannerSetupCard({
           <AccordionHeader
             id="selfhost"
             label="Self-host (recommended for Replit & AI builders)"
-            badge="Download one file, paste one line — agents won't block it"
+            badge="Download one file, paste one line. Agents won't block it"
             open={openSection === "selfhost"}
             onToggle={() => setOpenSection(s => s === "selfhost" ? null : "selfhost")}
           />
@@ -878,17 +896,17 @@ function ScannerSetupCard({
                   background: tone[50], border: `1px solid ${line.faint}`,
                 }}>
                   <p style={{ fontSize: type.xs, color: tone[600], lineHeight: 1.6, margin: 0 }}>
-                    AI builders like Replit Agent often refuse to add <code style={{ background: "white", padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>&lt;script src="https://..."&gt;</code> tags from services they don't recognize. With this option you download a small file into your own project — your agent sees a local file you chose to add, not an outside dependency, so it won't push back.
+                    AI builders like Replit Agent often refuse to add <code style={{ background: "white", padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>&lt;script src="https://..."&gt;</code> tags from services they don't recognize. With this option you download a small file into your own project. Your agent sees a local file you chose to add, not an outside dependency, so it won't push back.
                   </p>
                 </div>
 
                 {/* Step 1 — paste key + download */}
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <p style={{ fontSize: type.sm, fontWeight: 700, margin: 0 }}>
-                    Step 1 — Download <code style={{ background: tone[100], padding: "1px 6px", borderRadius: 4, fontFamily: "monospace", fontWeight: 600 }}>tapp-scanner.js</code>
+                    Step 1: Download <code style={{ background: tone[100], padding: "1px 6px", borderRadius: 4, fontFamily: "monospace", fontWeight: 600 }}>tapp-scanner.js</code>
                   </p>
                   <p style={{ fontSize: type.xs, color: tone[500], margin: 0, lineHeight: 1.55 }}>
-                    Paste your full project key (it starts with <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>{firstKey.keyPrefix}</code>) — we'll bake it into the file so you don't have to set it anywhere else.
+                    Paste your full project key (it starts with <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>{firstKey.keyPrefix}</code>). We'll bake it into the file so you don't have to set it anywhere else.
                   </p>
                   <div style={{ display: "flex", gap: 8, alignItems: "stretch", flexWrap: "wrap" as const }}>
                     <input
@@ -936,7 +954,7 @@ function ScannerSetupCard({
                 {/* Step 2 — drop in repo */}
                 <div style={{ borderTop: `1px solid ${line.faint}`, paddingTop: 14, display: "flex", flexDirection: "column", gap: 8 }}>
                   <p style={{ fontSize: type.sm, fontWeight: 700, margin: 0 }}>
-                    Step 2 — Drop the file into your project
+                    Step 2: Drop the file into your project
                   </p>
                   <p style={{ fontSize: type.xs, color: tone[500], margin: 0, lineHeight: 1.6 }}>
                     Put <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>tapp-scanner.js</code> in the folder your site serves static files from. Common spots: <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>public/</code>, <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>static/</code>, or right next to <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>index.html</code>.
@@ -946,11 +964,11 @@ function ScannerSetupCard({
                 {/* Step 3 — paste one line */}
                 <div style={{ borderTop: `1px solid ${line.faint}`, paddingTop: 14, display: "flex", flexDirection: "column", gap: 10 }}>
                   <p style={{ fontSize: type.sm, fontWeight: 700, margin: 0 }}>
-                    Step 3 — Paste this one line into your <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>&lt;head&gt;</code>
+                    Step 3: Paste this one line into your <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>&lt;head&gt;</code>
                   </p>
                   <CodeBlock text={`<script src="/tapp-scanner.js" defer></script>`} which="snippet" />
                   <p style={{ fontSize: 11.5, color: tone[500], margin: 0, lineHeight: 1.55 }}>
-                    That's it — no key in the HTML, no external URL, no agent objections. Reload your site and the scanner will start syncing content.
+                    That's it. No key in the HTML, no external URL, no agent objections. Reload your site and the scanner will start syncing content.
                   </p>
                 </div>
 
@@ -962,7 +980,7 @@ function ScannerSetupCard({
                 }}>
                   <span style={{ fontSize: 14, flexShrink: 0 }}>ℹ️</span>
                   <p style={{ fontSize: type.xs, color: "#78350f", lineHeight: 1.6, margin: 0 }}>
-                    <strong>Heads-up:</strong> because the file lives in your project, you won't get scanner updates automatically. If we ship an improvement we'll let you know — just come back here and download a fresh copy.
+                    <strong>Heads-up:</strong> because the file lives in your project, you won't get scanner updates automatically. If we ship an improvement we'll let you know. Just come back here and download a fresh copy.
                   </p>
                 </div>
               </>
@@ -975,7 +993,7 @@ function ScannerSetupCard({
           <AccordionHeader
             id="ai"
             label="AI Connect"
-            badge="Paste one prompt — the AI handles the rest"
+            badge="Paste one prompt. The AI handles the rest"
             open={openSection === "ai"}
             onToggle={() => setOpenSection(s => s === "ai" ? null : "ai")}
           />
@@ -1025,7 +1043,7 @@ function ScannerSetupCard({
                   {replitPrompt ? <CodeBlock text={replitPrompt} which="prompt" /> : (
                     <div style={{ padding: "12px 14px", borderRadius: r.md, background: tone[50], border: `1px solid ${line.base}` }}>
                       <p style={{ fontSize: type.sm, color: tone[500], margin: 0 }}>
-                        Add fields in the <strong>Fields</strong> tab first — the prompt will list exactly what to tag.
+                        Add fields in the <strong>Fields</strong> tab first. The prompt will list exactly what to tag.
                       </p>
                     </div>
                   )}
@@ -1039,7 +1057,7 @@ function ScannerSetupCard({
                 }}>
                   <span style={{ fontSize: 14, flexShrink: 0 }}>⚠️</span>
                   <p style={{ fontSize: type.xs, color: "#78350f", lineHeight: 1.6, margin: 0 }}>
-                    <strong>AI doesn't always get it right first try.</strong> After you paste the prompt, open your site and click <strong>Verify install</strong> below. If any fields show as missing, paste the prompt again and say: <em>"It didn't tag [field name] — please fix just that one."</em>
+                    <strong>AI doesn't always get it right first try.</strong> After you paste the prompt, open your site and click <strong>Verify install</strong> below. If any fields show as missing, paste the prompt again and say: <em>"It didn't tag [field name]. Please fix just that one."</em>
                   </p>
                 </div>
               </>
@@ -1052,7 +1070,7 @@ function ScannerSetupCard({
           <AccordionHeader
             id="manual"
             label="Manual Connect"
-            badge="Add the code yourself — step by step"
+            badge="Add the code yourself. Step by step"
             open={openSection === "manual"}
             onToggle={() => setOpenSection(s => s === "manual" ? null : "manual")}
           />
@@ -1067,11 +1085,11 @@ function ScannerSetupCard({
                 {/* Step 1 */}
                 <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
                   <p style={{ fontSize: type.sm, fontWeight: 700, margin: 0 }}>
-                    Step 1 — Add this code to your site
+                    Step 1: Add this code to your site
                   </p>
                   <CodeBlock text={snippet} which="snippet" />
                   <p style={{ fontSize: 11.5, color: tone[500], margin: 0, lineHeight: 1.55 }}>
-                    Replace <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>YOUR_PROJECT_KEY</code> with your full project key — it looks like <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>{firstKey ? `${firstKey.keyPrefix}…` : "pk_live_…"}</code> and was shown in full when you created it.{" "}
+                    Replace <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>YOUR_PROJECT_KEY</code> with your full project key. It looks like <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>{firstKey ? `${firstKey.keyPrefix}…` : "pk_live_…"}</code> and was shown in full when you created it.{" "}
                     {firstKey ? <>Don't have it? Go to the <strong>Keys</strong> tab to create a new one.</> : <>Create one in the <strong>Keys</strong> tab first.</>}
                   </p>
 
@@ -1090,7 +1108,7 @@ function ScannerSetupCard({
                     },
                     {
                       name: "Claude Code",
-                      how: 'Tell Claude: "Open my main HTML file and paste this code just before the closing </body> tag — don\'t change anything else." Then paste the code into the chat.',
+                      how: 'Tell Claude: "Open my main HTML file and paste this code just before the closing </body> tag. Don\'t change anything else." Then paste the code into the chat.',
                     },
                   ] as const).map(p => (
                     <div key={p.name} style={{
@@ -1108,10 +1126,10 @@ function ScannerSetupCard({
                 <div style={{ borderTop: `1px solid ${line.faint}`, paddingTop: 14, display: "flex", flexDirection: "column", gap: 10 }}>
                   <div>
                     <p style={{ fontSize: type.sm, fontWeight: 700, margin: 0, marginBottom: 4 }}>
-                      Step 2 — Mark each piece of content
+                      Step 2: Mark each piece of content
                     </p>
                     <p style={{ fontSize: type.xs, color: tone[500], lineHeight: 1.6, marginBottom: 10 }}>
-                      On each HTML element you want clients to be able to edit, add a <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>data-get-key</code> attribute. The value must exactly match the field name — including capital letters.
+                      On each HTML element you want clients to be able to edit, add a <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>data-get-key</code> attribute. The value must exactly match the field name. Including capital letters.
                     </p>
                     {fields.length > 0 ? (
                       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
@@ -1151,7 +1169,7 @@ function ScannerSetupCard({
                     ) : (
                       <div style={{ padding: "10px 14px", borderRadius: r.md, background: tone[50], border: `1px solid ${line.base}` }}>
                         <p style={{ fontSize: type.sm, color: tone[500], margin: 0 }}>
-                          No fields set up yet. Go to the <strong>Fields</strong> tab to define what clients can edit — then come back here.
+                          No fields set up yet. Go to the <strong>Fields</strong> tab to define what clients can edit, then come back here.
                         </p>
                       </div>
                     )}
@@ -1170,7 +1188,7 @@ function ScannerSetupCard({
                 Verify install
               </p>
               <p style={{ fontSize: type.xs, color: tone[500] }}>
-                Open your site in another tab, then click this. We'll check if the script is working.
+                Open your site in another tab, then click this. We'll check that it's talking to tapp.
               </p>
             </div>
             <PrimaryButton
@@ -1213,8 +1231,8 @@ function ScannerSetupCard({
                   }}>
                     <p style={{ fontSize: type.xs, fontWeight: 700, color: allGood ? "#047857" : "#92400e", margin: 0 }}>
                       {allGood
-                        ? `All ${verify.fieldResults.length} field${verify.fieldResults.length !== 1 ? "s" : ""} tagged correctly`
-                        : `${missing.length} field${missing.length !== 1 ? "s" : ""} not found on the page`}
+                        ? `All ${verify.fieldResults.length} field${verify.fieldResults.length !== 1 ? "s" : ""} found on your site`
+                        : `${missing.length} field${missing.length !== 1 ? "s" : ""} not found on the last page we saw`}
                     </p>
                     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                       {verify.fieldResults.map(r => (
@@ -1222,21 +1240,21 @@ function ScannerSetupCard({
                           {r.found
                             ? <Check style={{ width: 13, height: 13, color: "#10b981", flexShrink: 0 }} />
                             : <XIcon style={{ width: 13, height: 13, color: "#f59e0b", flexShrink: 0 }} />}
-                          <code style={{
-                            fontSize: 12, fontFamily: "ui-monospace, Menlo, monospace",
+                          <span style={{
+                            fontSize: type.xs, fontWeight: 600,
                             color: r.found ? "#047857" : "#92400e",
                           }}>
-                            data-get-key="{r.label}"
-                          </code>
+                            {r.label}
+                          </span>
                           {!r.found && (
-                            <span style={{ fontSize: type.xs, color: tone[500] }}>— not found on page</span>
+                            <span style={{ fontSize: type.xs, color: tone[500] }}>not found on that page</span>
                           )}
                         </div>
                       ))}
                     </div>
                     {!allGood && (
                       <p style={{ fontSize: type.xs, color: "#92400e", margin: 0, lineHeight: 1.55 }}>
-                        The missing fields aren't tagged yet. Run the Replit AI prompt again, or manually add <code style={{ fontFamily: "monospace" }}>data-get-key="..."</code> to the right elements.
+                        A field can live on a different page than the one you just opened. Open that page and verify again. If it's still missing, click Scan my site and re-import it.
                       </p>
                     )}
                   </div>
@@ -1246,7 +1264,7 @@ function ScannerSetupCard({
               {/* No fields defined yet */}
               {verify.fieldResults && verify.fieldResults.length === 0 && (
                 <p style={{ fontSize: type.xs, color: tone[500], margin: 0 }}>
-                  No fields set up yet — go to the Fields tab to add what clients can edit.
+                  No fields set up yet. Click Scan my site below to pick what clients can edit.
                 </p>
               )}
             </div>
@@ -1259,11 +1277,11 @@ function ScannerSetupCard({
               color: "#92400e",
               fontSize: type.sm, lineHeight: 1.5,
             }}>
-              <strong>Still nothing.</strong> Try reloading your site in another tab, then click again. If you just published a new version, wait 30 seconds and try again. Things to check:
+              <strong>We haven't heard from your site yet.</strong> Reload your site in another tab, then click Verify again. Things to check:
               <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
-                <li>You're using the full key, not just the beginning of it.</li>
-                <li>The script is in your published site, not just your local version.</li>
-                <li>Nothing is blocking scripts from <code>{new URL(scannerUrl).origin}</code>.</li>
+                <li>The script line is in the page you opened, and the file path is right. Many apps serve files from a folder like <code>/static/</code>.</li>
+                <li>If you copied a key by hand, it's the full key, not just the beginning.</li>
+                <li>Nothing is blocking requests to <code>{new URL(scannerUrl).origin}</code>.</li>
               </ul>
             </div>
           )}
@@ -1490,7 +1508,7 @@ function ContentMapTab({ projectId, canManage }: { projectId: string; canManage:
           <Info style={{ width: 14, height: 14, color: tone[400], flexShrink: 0, marginTop: 2 }} />
           <div>
             <strong style={{ color: tone[700] }}>How scanning works.</strong>{" "}
-            The scanner captures every visible heading, paragraph, link, and image on each page your app loads — each page is saved separately, so visit the pages you want scanned and pick them from the page dropdown here. Content that appears only after a click, hover, or scroll (modals, tabs, lazy-loaded sections) won't be picked up automatically. If your site fetches data on load, the scanner runs again 3 seconds later to catch it. Published edits appear on your live site within moments — no redeploy needed. Clicking <strong>Scan my site</strong> also re-checks that your site is still connected.
+            The scanner captures every visible heading, paragraph, link, and image on each page your app loads. Each page is saved separately, so visit the pages you want scanned and pick them from the page dropdown here. Content that appears only after a click, hover, or scroll (modals, tabs, lazy-loaded sections) won't be picked up automatically. If your site fetches data on load, the scanner runs again 3 seconds later to catch it. Published edits appear on your live site within moments. No redeploy needed. Clicking <strong>Scan my site</strong> also re-checks that your site is still connected.
           </div>
         </div>
       )}
@@ -1589,7 +1607,7 @@ function ContentMapTab({ projectId, canManage }: { projectId: string; canManage:
                           maxWidth: 260,
                         }}
                       >
-                        {hasValue ? field.value : `${prettyType(field.type)} — no content yet`}
+                        {hasValue ? field.value : `${prettyType(field.type)}: no content yet`}
                       </p>
                     </div>
                   </div>
@@ -1626,8 +1644,8 @@ function ContentMapTab({ projectId, canManage }: { projectId: string; canManage:
                         )
                       }
                       title={field.isLocked
-                        ? "Locked — clients can't change this. Click to unlock."
-                        : "Unlocked — clients can change this. Click to lock."}
+                        ? "Locked. Clients can't change this. Click to unlock."
+                        : "Unlocked. Clients can change this. Click to lock."}
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
@@ -1653,8 +1671,8 @@ function ContentMapTab({ projectId, canManage }: { projectId: string; canManage:
                     ) : (
                       <span
                         title={field.isLocked
-                          ? "Locked — clients can't change this."
-                          : "Unlocked — clients can change this."}
+                          ? "Locked. Clients can't change this."
+                          : "Unlocked. Clients can change this."}
                         style={{
                           display: "inline-flex",
                           alignItems: "center",
@@ -1770,7 +1788,7 @@ function ContentMapTab({ projectId, canManage }: { projectId: string; canManage:
               {syncCapturedAt && (
                 <>Captured {format(new Date(syncCapturedAt), "MMM d 'at' h:mm a")}
                   {syncUrl ? <> from <span style={{ fontFamily: "monospace" }}>{syncUrl}</span></> : null}
-                  {" — "}
+                  {". "}
                 </>
               )}
               Uncheck anything you don't want to import. Each checked item will be added as a new content field.
@@ -1988,7 +2006,7 @@ function ClientsTab({ projectId, canManage }: { projectId: string; canManage: bo
             const url = buildInviteUrl(token);
             setLatestInviteUrl(url);
             navigator.clipboard?.writeText(url).catch(() => {});
-            toast({ title: "Invite ready", description: "Link copied — share it with your client." });
+            toast({ title: "Invite ready", description: "Link copied. Share it with your client." });
           } else {
             toast({ title: "Invite created" });
           }
@@ -2754,7 +2772,7 @@ function SettingsTab({ project }: { project: any }) {
           Delete this project
         </p>
         <p style={{ fontSize: type.sm, color: tone[500], marginBottom: 18, lineHeight: 1.55 }}>
-          This will delete the project and everything in it — fields, drafts, and keys. It can't be undone.
+          This will delete the project and everything in it: fields, drafts, and keys. It can't be undone.
         </p>
         <DangerButton onClick={() => setConfirmDelete(true)} disabled={deleteMutation.isPending}>
           <Trash2 style={{ width: 13, height: 13 }} />
@@ -2766,7 +2784,7 @@ function SettingsTab({ project }: { project: any }) {
         open={confirmDelete}
         onOpenChange={setConfirmDelete}
         title="Delete this project?"
-        description="This will delete everything — the project, all fields, all drafts, and all keys. You can't get this back."
+        description="This will delete everything: the project, all fields, all drafts, and all keys. You can't get this back."
         confirmLabel="Delete project"
         cancelLabel="Keep it"
         destructive
@@ -2865,11 +2883,11 @@ function KeysTab({ projectId, canManage }: { projectId: string; canManage: boole
           <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 10 }}>
             <ShieldCheck style={{ width: 16, height: 16, color: BRAND.ink }} />
             <p style={{ fontSize: type.base, fontWeight: 600, color: BRAND.ink }}>
-              Key generated — copy it now
+              Key generated. Copy it now
             </p>
           </div>
           <p style={{ fontSize: type.sm, color: tone[600], marginBottom: 14, lineHeight: 1.55 }}>
-            This is the only time you'll see the full key. Save it somewhere safe — like your Replit Secrets.
+            This is the only time you'll see the full key. Save it somewhere safe, like your Replit Secrets.
           </p>
           <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
             <div
@@ -2905,14 +2923,14 @@ function KeysTab({ projectId, canManage }: { projectId: string; canManage: boole
               padding: 0,
             }}
           >
-            I've saved it — dismiss
+            I've saved it, dismiss
           </button>
         </Card>
       )}
 
       {canManage && (
       <Card padded>
-        <SectionTitle description="A key connects your site to this project. Keep it safe — if it ever leaks, revoke it and make a new one.">
+        <SectionTitle description="A key connects your site to this project. Keep it safe. If it ever leaks, revoke it and make a new one.">
           Generate a new key
         </SectionTitle>
         <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
@@ -3046,7 +3064,7 @@ function KeysTab({ projectId, canManage }: { projectId: string; canManage: boole
 {`const res = await fetch("${typeof window !== "undefined" ? window.location.origin : "https://your-host"}/api/public/content", {
   method: "POST",
   headers: {
-    Authorization: \`Bearer \${process.env.GET_PROJECT_KEY}\`,
+    Authorization: \`Bearer \${process.env.TAPP_PROJECT_KEY}\`,
     "Content-Type": "application/json",
   },
   // seed: your current content. Stored once if the field is empty,
@@ -3059,7 +3077,7 @@ const { content } = await res.json();
 // content["Hero Headline"]?.value ?? "Welcome to My App"`}
         </pre>
         <p style={{ fontSize: type.xs, color: tone[500], lineHeight: 1.65, marginTop: 10 }}>
-          Server use only — never put this key in code that runs in the browser.
+          Use this if you'd rather fetch content on your server. The key only reads published content. It can't log in or edit anything.
         </p>
       </Card>
 
@@ -3076,14 +3094,14 @@ const { content } = await res.json();
           Use from an AI assistant (MCP)
         </p>
         <p style={{ fontSize: type.sm, color: tone[600], lineHeight: 1.65, marginBottom: 12 }}>
-          Add this to your <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>mcp.json</code> in Claude Desktop, Cursor, Replit Agent, or any MCP-capable client. The assistant can then fetch the install snippet, list your fields, and verify your install — no prompts needed.
+          Add this to your <code style={{ background: tone[100], padding: "1px 5px", borderRadius: 4, fontFamily: "monospace" }}>mcp.json</code> in Claude Desktop, Cursor, Replit Agent, or any MCP-capable client. The assistant can then fetch the install snippet, list your fields, and verify your install. No prompts needed.
         </p>
         {(() => {
           const mcpUrl = `${typeof window !== "undefined" ? window.location.origin : "https://your-host"}/api/mcp`;
           const mcpJson =
 `{
   "mcpServers": {
-    "get-cms": {
+    "tapp": {
       "url": "${mcpUrl}",
       "headers": {
         "Authorization": "Bearer YOUR_FULL_KEY_HERE"

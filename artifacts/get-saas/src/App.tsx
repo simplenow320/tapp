@@ -1,4 +1,4 @@
-import { Switch, Route, Router as WouterRouter } from "wouter";
+import { Switch, Route, Redirect, Router as WouterRouter } from "wouter";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -36,6 +36,9 @@ function AppRoutes() {
       <Route path="/accept-invite/:token" component={AcceptInvite} />
 
       {/* Authenticated Routes */}
+      <Route path="/app">
+        <Redirect to="/app/dashboard" />
+      </Route>
       <Route path="/app/dashboard">
         <RequireAuth><Dashboard /></RequireAuth>
       </Route>

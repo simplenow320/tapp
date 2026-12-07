@@ -168,7 +168,14 @@ function safeOrigin(req: Request): string | null {
 function recordPing(projectId: number, req: Request): void {
   const origin = safeOrigin(req);
   db.update(projectsTable)
-    .set({ lastSeenAt: new Date(), lastSeenOrigin: origin })
+    .set({
+      lastSeenAt: new Date(),
+      lastSeenOrigin: origin,
+      // "draft" just means "not connected yet". The first ping from the
+      // builder's site is the moment the project goes live, so promote it.
+      // Archived projects stay archived.
+      status: sql`case when ${projectsTable.status} = 'draft' then 'active' else ${projectsTable.status} end`,
+    })
     .where(eq(projectsTable.id, projectId))
     .catch((err: unknown) => {
       req.log.warn({ err, projectId }, "failed to record project ping");
@@ -623,11 +630,56 @@ const SCANNER_SCRIPT = /* javascript */ `/*! tapp embed script (formerly get) | 
       if (/<[a-zA-Z!\/]/.test(value)) {
         el.innerHTML = value;
       } else {
-        el.textContent = value;
+        setText(el, value);
       }
     } else {
-      el.textContent = value;
+      setText(el, value);
     }
+  }
+  // The one text node that carries an element's words, ignoring decoration
+  // (icon glyphs, svg titles, lone symbols like a check mark). Returns null
+  // when the element has no child elements or its words are spread across
+  // several nodes; callers then fall back to textContent.
+  function mainTextNode(el) {
+    try {
+      if (!el.children || !el.children.length) return null;
+      var nodes = [];
+      var walker = document.createTreeWalker(el, 4, null); // 4 = SHOW_TEXT
+      var n;
+      while ((n = walker.nextNode())) {
+        var t = (n.nodeValue || '').replace(/\\s+/g, ' ').trim();
+        if (!t) continue;
+        var iconish = false;
+        for (var p = n.parentNode; p && p !== el; p = p.parentNode) {
+          var cls = (p.getAttribute && p.getAttribute('class')) || '';
+          var tag = (p.tagName || '').toLowerCase();
+          if (tag === 'i' || tag === 'svg' || /icon/i.test(cls) ||
+              (p.getAttribute && p.getAttribute('aria-hidden') === 'true')) { iconish = true; break; }
+        }
+        if (iconish) continue;
+        if (t.length <= 2 && !/[\\p{L}\\p{N}]/u.test(t)) continue; // lone symbol
+        nodes.push(n);
+      }
+      return nodes.length === 1 ? nodes[0] : null;
+    } catch (e) { return null; }
+  }
+  // The editable words of an element, without icon glyphs.
+  function textOf(el) {
+    var n = mainTextNode(el);
+    return String(n ? n.nodeValue : (el.textContent || '')).replace(/\\s+/g, ' ').trim();
+  }
+  // Write plain text without wiping out icons or other child elements.
+  // When the element's words live in one text node (e.g. an <li> with a
+  // check icon and a label) we replace just that node and keep the spacing
+  // around it. Otherwise we fall back to textContent, same as before.
+  function setText(el, value) {
+    var n = mainTextNode(el);
+    if (n) {
+      var m = /^(\\s*)[\\s\\S]*?(\\s*)$/.exec(n.nodeValue || '');
+      n.nodeValue = (m ? m[1] : '') + value + (m ? m[2] : '');
+      return;
+    }
+    el.textContent = value;
   }
 
   // ── Runtime tag resolution (spec step 1) ───────────────────────────────
@@ -756,6 +808,30 @@ const SCANNER_SCRIPT = /* javascript */ `/*! tapp embed script (formerly get) | 
     }
   }
 
+  // ── Instant paint from cache ─────────────────────────────────────────────
+  // The published content is cached in localStorage after every fetch. On
+  // the next page load we apply that copy straight away, before the network
+  // answers, so returning visitors don't watch the old text swap to the new.
+  // The fresh fetch still runs and corrects anything that changed.
+  var CACHE_KEY = 'tapp:content:' + key.slice(0, 16);
+  function readCache() {
+    try {
+      var raw = window.localStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      var data = JSON.parse(raw);
+      return data && typeof data === 'object' ? data : null;
+    } catch (e) { return null; }
+  }
+  function writeCache(content) {
+    try { window.localStorage.setItem(CACHE_KEY, JSON.stringify(content)); } catch (e) {}
+  }
+  function applyCached() {
+    var cached = readCache();
+    if (!cached) return;
+    try { resolveTags(cached); } catch (e) {}
+    try { applyContent(cached); } catch (e) {}
+  }
+
   function injectContent() {
     // Mark the page as loading so vibe coders can style the transition.
     // CSS hook: [data-get-loading] [data-get-key] { opacity: 0; }
@@ -789,6 +865,7 @@ const SCANNER_SCRIPT = /* javascript */ `/*! tapp embed script (formerly get) | 
       if (data && data.content) {
         try { resolveTags(data.content); } catch (e) {}
         applyContent(data.content);
+        writeCache(data.content);
       }
     })
     .catch(function() {})
@@ -810,6 +887,19 @@ const SCANNER_SCRIPT = /* javascript */ `/*! tapp embed script (formerly get) | 
       if (href.startsWith('/')) return location.origin + href;
       return new URL(href, location.href).href;
     } catch(e) { return null; }
+  }
+
+  // Links that point at the same site are stored as site-relative paths
+  // ("/register", not "https://dev-host/register") so a saved link keeps
+  // working when the site moves from a preview URL to its real domain.
+  function siteLink(href) {
+    var abs = absUrl(href);
+    if (!abs) return null;
+    try {
+      var u = new URL(abs);
+      if (u.origin === location.origin) return u.pathname + u.search + u.hash;
+    } catch (e) {}
+    return abs;
   }
 
   // Skip these tags when collecting visible text — they're chrome, not content.
@@ -866,25 +956,47 @@ const SCANNER_SCRIPT = /* javascript */ `/*! tapp embed script (formerly get) | 
       hIdx++;
     }
 
-    // ── Body text — every visible paragraph-like element ─────────────────
-    // We grab text from p, li, blockquote, figcaption, td, th, dd individually
-    // so the order follows the DOM. Each unique run becomes a line.
+    // ── Body text — one field per paragraph-like element ─────────────────
+    // Each paragraph, list item, quote or price becomes its own field mapped
+    // to its own element. (Earlier versions joined every line in a section
+    // into ONE field pinned to the first element, so saving it would dump
+    // the whole section's text into that first paragraph.)
+    //
+    // Leaf rule: we only take elements with no block-level children, so a
+    // wrapper div whose class happens to contain "text" is skipped in favour
+    // of the paragraphs inside it. Elements inside one we already took are
+    // skipped too (a styled <span> inside a captured <p>).
+    var BLOCKY = 'p,li,blockquote,figcaption,td,th,dd,div,ul,ol,dl,table,section,article,h1,h2,h3,h4,h5,h6';
+    var PRICE_RE = /^(from\\s+)?[$\u20ac\u00a3]\\s?\\d[\\d,.]*(\\s*(\\/|per)\\s*[a-z]+)?$/i;
     var bodyEls = el.querySelectorAll(
-      'p, li, blockquote, figcaption, td, th, dd, [class*="desc"], [class*="text"], [class*="copy"], [class*="caption"]'
+      'p, li, blockquote, figcaption, td, th, dd, [class*="desc"], [class*="text"], [class*="copy"], [class*="caption"], [class*="price"], [class*="amount"]'
     );
-    var bodyLines = [], firstBodyEl = null;
-    for (var bi = 0; bi < bodyEls.length; bi++) {
-      // Skip if it contains a heading (the heading already captured above)
-      if (bodyEls[bi].querySelector('h1,h2,h3,h4,h5,h6')) continue;
-      var bt = clean(bodyEls[bi].textContent);
-      if (bt.length < 3 || seenText.has(bt)) continue;
+    var taken = [];
+    var bodyIdx = 0, priceIdx = 0;
+    for (var bi = 0; bi < bodyEls.length && taken.length < 24; bi++) {
+      var be = bodyEls[bi];
+      if (/^H[1-6]$/.test(be.tagName)) continue;      // headings handled above
+      if (be.querySelector(BLOCKY)) continue;          // wrapper, not a leaf
+      if (be.closest && be.closest('a,button,h1,h2,h3,h4,h5,h6')) continue; // CTA or heading text, handled elsewhere
+      var inside = false;
+      for (var tk = 0; tk < taken.length; tk++) {
+        if (taken[tk].contains(be)) { inside = true; break; }
+      }
+      if (inside) continue;
+      var bt = textOf(be);
+      if (bt.length < 3 || bt.length > 2000 || seenText.has(bt)) continue;
       seenText.add(bt);
-      bodyLines.push(bt);
-      if (!firstBodyEl) firstBodyEl = bodyEls[bi];
-    }
-    if (bodyLines.length) {
-      fields.push({ label: sectionName + ' Body', type: 'richtext', value: bodyLines.join('\\n') });
-      if (firstBodyEl) labelToElement[sectionName + ' Body'] = firstBodyEl;
+      taken.push(be);
+      var bLabel;
+      if (PRICE_RE.test(bt)) {
+        bLabel = priceIdx === 0 ? sectionName + ' Price' : sectionName + ' Price ' + (priceIdx + 1);
+        priceIdx++;
+      } else {
+        bLabel = bodyIdx === 0 ? sectionName + ' Body' : sectionName + ' Body ' + (bodyIdx + 1);
+        bodyIdx++;
+      }
+      fields.push({ label: bLabel, type: bt.length > 80 ? 'richtext' : 'text', value: bt });
+      labelToElement[bLabel] = be;
     }
 
     // ── CTAs — every distinct button / link with human-readable text ──────
@@ -894,7 +1006,7 @@ const SCANNER_SCRIPT = /* javascript */ `/*! tapp embed script (formerly get) | 
       var ct = clean(ctaEls[ci].textContent);
       if (ct.length < 2 || ct.length > 80) continue;
       var href = ctaEls[ci].getAttribute('href');
-      var abs = href ? absUrl(href) : null;
+      var abs = href ? siteLink(href) : null;
       // For buttons without href, record the label text as the value
       var val = abs || ct;
       if (seenCtaText.has(ct)) continue;
@@ -1016,7 +1128,7 @@ const SCANNER_SCRIPT = /* javascript */ `/*! tapp embed script (formerly get) | 
       if (ftype === 'image') {
         fvalue = absUrl(el.getAttribute('src') || el.getAttribute('data-src') || '') || '';
       } else if (ftype === 'url') {
-        fvalue = absUrl(el.getAttribute('href') || '') || '';
+        fvalue = siteLink(el.getAttribute('href') || '') || '';
       } else {
         fvalue = clean(el.textContent) || '';
       }
@@ -1268,7 +1380,10 @@ const SCANNER_SCRIPT = /* javascript */ `/*! tapp embed script (formerly get) | 
   // async-loaded content. Injection runs first so managed elements update ASAP.
   function runInitialAndDelayed() {
     injectContent();
+    // Scan first (reads the page as authored and pins elements to labels),
+    // then paint the cached content over it so there is no visible swap.
     sendSnapshot();
+    applyCached();
     setTimeout(sendSnapshot, 3000);
     startLiveUpdates();
     startHeartbeat();

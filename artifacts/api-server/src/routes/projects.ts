@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { db, projectsTable, contentFieldsTable, projectUsersTable, activityTable, projectKeysTable } from "@workspace/db";
+import { db, projectsTable, contentFieldsTable, projectUsersTable, activityTable, projectKeysTable, contentSnapshotsTable } from "@workspace/db";
 import { eq, and, gte, inArray, sql, isNull } from "drizzle-orm";
 import { promises as dnsPromises } from "node:dns";
 import net from "node:net";
@@ -346,10 +346,47 @@ router.post(
           ),
         ),
       db
-        .select({ label: contentFieldsTable.label })
+        .select({
+          label: contentFieldsTable.label,
+          selector: contentFieldsTable.selector,
+          selectors: contentFieldsTable.selectors,
+          textFp: contentFieldsTable.textFp,
+        })
         .from(contentFieldsTable)
         .where(eq(contentFieldsTable.projectId, projectId)),
     ]);
+
+    // The strongest "is it installed?" signal is the scanner itself: every
+    // page load pings us with the project key. If we heard from it in the
+    // last 7 days the script is installed AND the key is right, no matter
+    // what the server-side HTML probe below can or can't see (self-hosted
+    // scanner files carry no data-key attribute, and many apps redirect or
+    // render client-side).
+    // Labels the scanner itself reported finding on the builder's pages.
+    // Fields imported from "Scan my site" are matched by these at runtime,
+    // with no data-get-key in the page source.
+    const snapshotLabels = new Set<string>();
+    try {
+      const snaps = await db
+        .select({ sections: contentSnapshotsTable.sections })
+        .from(contentSnapshotsTable)
+        .where(eq(contentSnapshotsTable.projectId, projectId));
+      for (const snap of snaps) {
+        const sections = Array.isArray(snap.sections) ? (snap.sections as any[]) : [];
+        for (const sec of sections) {
+          for (const f of Array.isArray(sec?.fields) ? sec.fields : []) {
+            if (typeof f?.label === "string") snapshotLabels.add(f.label);
+          }
+        }
+      }
+    } catch (err) {
+      req.log.warn({ err, projectId }, "install-check snapshot lookup failed");
+    }
+
+    const SEEN_WINDOW_MS = 7 * 24 * 60 * 60 * 1000;
+    const scannerSeenAt = project.lastSeenAt ? new Date(project.lastSeenAt) : null;
+    const seenRecently =
+      !!scannerSeenAt && Date.now() - scannerSeenAt.getTime() < SEEN_WINDOW_MS;
     const validPrefixes = new Set(
       activeKeys.map((k) => k.keyPrefix).filter(Boolean),
     );
@@ -392,70 +429,85 @@ router.post(
       return false;
     }
 
+    // Validate one URL against the SSRF rules above. Returns an error
+    // string, or null when the URL is safe to fetch.
+    async function unsafeReason(raw: string): Promise<string | null> {
+      const u = new URL(raw);
+      if (u.protocol !== "http:" && u.protocol !== "https:") {
+        return `Unsupported scheme: ${u.protocol}`;
+      }
+      if (u.username || u.password) return "URL must not contain credentials";
+      const host = u.hostname.replace(/^\[|\]$/g, "");
+      // Reject literal private IPs immediately.
+      if (net.isIP(host) !== 0) {
+        return isPrivateAddr(host) ? "Address is private/internal" : null;
+      }
+      // Resolve and reject if any A/AAAA points internal. Limits
+      // DNS-rebinding by checking before the fetch. Best-effort (a
+      // malicious resolver could return different addresses to the OS),
+      // but it stops the obvious cases.
+      const addrs = await dnsPromises.lookup(host, { all: true });
+      if (addrs.length === 0) return "DNS lookup returned no addresses";
+      if (addrs.some((a) => isPrivateAddr(a.address))) {
+        return "Resolves to a private/internal address";
+      }
+      return null;
+    }
+
     let html = "";
     let status = 0;
     let fetched = false;
     let urlError: string | null = null;
     try {
-      const parsed = new URL(siteUrl);
-      if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-        urlError = `Unsupported scheme: ${parsed.protocol}`;
-      } else if (parsed.username || parsed.password) {
-        urlError = "URL must not contain credentials";
-      } else {
-        const host = parsed.hostname.replace(/^\[|\]$/g, "");
-        // Reject literal private IPs immediately.
-        if (net.isIP(host) !== 0) {
-          if (isPrivateAddr(host)) urlError = "Address is private/internal";
-        } else {
-          // Resolve and reject if any A/AAAA points internal. Limits
-          // DNS-rebinding by checking before the fetch — note this is
-          // best-effort (a malicious resolver could return different
-          // addresses to the OS), but it stops the obvious cases.
-          const addrs = await dnsPromises.lookup(host, { all: true });
-          if (addrs.length === 0) urlError = "DNS lookup returned no addresses";
-          else if (addrs.some((a) => isPrivateAddr(a.address))) {
-            urlError = "Resolves to a private/internal address";
+      // Follow up to 3 redirects by hand so every hop goes through the same
+      // SSRF check. Many apps answer "/" with a 302 to their real landing
+      // page; without this the probe saw an empty body and reported the
+      // scanner as missing.
+      let target = siteUrl;
+      const controller = new AbortController();
+      const t = setTimeout(() => controller.abort(), 8000);
+      try {
+        for (let hop = 0; hop < 4; hop++) {
+          urlError = await unsafeReason(target);
+          if (urlError) break;
+          const r = await fetch(target, {
+            signal: controller.signal,
+            redirect: "manual",
+            headers: {
+              "User-Agent":
+                "tapp-install-check/1.0 (+https://www.tapppro.com)",
+              Accept: "text/html,*/*",
+            },
+          });
+          status = r.status;
+          const loc = r.headers.get("location");
+          if (r.status >= 300 && r.status < 400 && loc && hop < 3) {
+            try { await r.body?.cancel(); } catch { /* ignore */ }
+            target = new URL(loc, target).toString();
+            continue;
           }
-        }
-      }
-
-      if (!urlError) {
-        const controller = new AbortController();
-        const t = setTimeout(() => controller.abort(), 8000);
-        const r = await fetch(siteUrl, {
-          signal: controller.signal,
-          // Don't follow redirects — a 302 to a private address would
-          // bypass the pre-flight DNS check above. Surface the redirect
-          // status so the user can see what happened.
-          redirect: "manual",
-          headers: {
-            "User-Agent":
-              "tapp-install-check/1.0 (+https://www.tapppro.com)",
-            Accept: "text/html,*/*",
-          },
-        });
-        clearTimeout(t);
-        status = r.status;
-        const reader = r.body?.getReader();
-        if (reader) {
-          const decoder = new TextDecoder();
-          let total = 0;
-          const MAX = 2 * 1024 * 1024;
-          try {
-            while (total < MAX) {
-              const { done, value } = await reader.read();
-              if (done) break;
-              total += value.byteLength;
-              html += decoder.decode(value, { stream: true });
+          const reader = r.body?.getReader();
+          if (reader) {
+            const decoder = new TextDecoder();
+            let total = 0;
+            const MAX = 2 * 1024 * 1024;
+            try {
+              while (total < MAX) {
+                const { done, value } = await reader.read();
+                if (done) break;
+                total += value.byteLength;
+                html += decoder.decode(value, { stream: true });
+              }
+            } finally {
+              // Always release the connection, even if we hit MAX or threw.
+              try { await reader.cancel(); } catch { /* ignore */ }
             }
-          } finally {
-            // Always release the connection — even if we hit MAX or threw,
-            // we don't want to leave the socket draining in the background.
-            try { await reader.cancel(); } catch { /* ignore */ }
           }
+          fetched = true;
+          break;
         }
-        fetched = true;
+      } finally {
+        clearTimeout(t);
       }
     } catch (err) {
       req.log.warn({ err, siteUrl }, "install-check fetch failed");
@@ -469,14 +521,19 @@ router.post(
     const scannerTagRe =
       /<script\b[^>]*\bsrc\s*=\s*["'][^"']*scanner\.js[^"']*["'][^>]*>/i;
     const scannerMatch = html.match(scannerTagRe);
-    const scannerFound = !!scannerMatch;
+    const scannerFound = !!scannerMatch || seenRecently;
 
-    let scannerKeyMatches = false;
-    if (scannerMatch) {
+    // A ping can only be recorded with a valid key for this project, so a
+    // recent ping proves the key matches.
+    let scannerKeyMatches = seenRecently;
+    if (scannerMatch && !scannerKeyMatches) {
       const keyAttr = scannerMatch[0].match(
         /\bdata-key\s*=\s*["']([^"']+)["']/i,
       );
       const found = keyAttr?.[1] ?? "";
+      // Self-hosted scanner files have the key baked into the file, so the
+      // tag carries no data-key. Nothing to mismatch.
+      if (!keyAttr) scannerKeyMatches = true;
       // One-way match: the key found on the site must START WITH a stored
       // non-revoked prefix. The earlier reverse-startsWith branch could
       // false-positive on short/partial values and was removed.
@@ -507,14 +564,29 @@ router.post(
     }
     const tagsFound = Array.from(tagsFoundSet).sort();
 
-    const fieldStatuses = fields.map((f) => ({
-      label: f.label,
-      status: tagsFoundSet.has(f.label) ? "wired" : "missing",
-    }));
+    // A field is wired when its tag is in the page HTML, OR the scanner is
+    // running and can match the field at runtime: either the scanner reported
+    // the label in a page snapshot (fields imported from "Scan my site"), or
+    // the field carries a selector / text fingerprint (click-tagged fields).
+    const fieldStatuses = fields.map((f) => {
+      const runtime =
+        scannerFound &&
+        (snapshotLabels.has(f.label) ||
+          !!f.selector ||
+          (Array.isArray(f.selectors) && f.selectors.length > 0) ||
+          !!f.textFp);
+      return {
+        label: f.label,
+        status: tagsFoundSet.has(f.label) || runtime ? "wired" : "missing",
+      };
+    });
 
     return res.json({
       siteUrl,
-      fetched,
+      // When the scanner has pinged us recently we have a trustworthy answer
+      // even if the HTML probe itself failed (site asleep, blocked, etc).
+      fetched: fetched || seenRecently,
+      scannerSeenAt: scannerSeenAt ? scannerSeenAt.toISOString() : null,
       status,
       scannerFound,
       scannerKeyMatches,
