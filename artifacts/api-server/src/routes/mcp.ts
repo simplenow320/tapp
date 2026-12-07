@@ -166,7 +166,7 @@ function hostnameAllowed(reqHost: string, allowed: string[]): boolean {
 // etc.) talk to a "tapp" project directly so the user doesn't have to copy
 // prompts. The user adds one entry to their mcp.json with:
 //   {
-//     "url": "https://get-builder.replit.app/api/mcp",
+//     "url": "https://www.tapppro.com/api/mcp",
 //     "headers": { "Authorization": "Bearer pk_get_..." }
 //   }
 // — or, for clients that can't set headers, "?key=pk_get_..." in the URL.

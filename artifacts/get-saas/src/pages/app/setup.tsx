@@ -296,8 +296,8 @@ function KeyValuePair({ secretName, secretValue }: { secretName: string; secretV
 //
 // The setup wizard now leads with the self-host download flow because
 // Replit Agent (and similar AI builders) refuse to add either:
-//   - <script src="https://get-builder..."> tags, or
-//   - fetch() calls to https://get-builder...
+//   - <script src="https://<tapp host>..."> tags, or
+//   - fetch() calls to https://<tapp host>...
 // from "unverified external services". Both of the older paths got
 // blocked at install time. A locally-committed file is just a file the
 // human chose to add — agents don't object.

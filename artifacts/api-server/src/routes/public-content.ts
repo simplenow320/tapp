@@ -413,7 +413,7 @@ router.get(
  * POST /api/public/content/snapshot using the project key in `data-key`.
  *
  * Usage:
- *   <script src="https://get-builder.replit.app/api/public/scanner.js"
+ *   <script src="https://www.tapppro.com/api/public/scanner.js"
  *           data-key="pk_live_xxx"></script>
  *
  * Place just before </body> for best results.

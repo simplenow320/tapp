@@ -17,7 +17,7 @@ The builder picks what clients can edit. Clients can't touch anything else. A sa
 
 ## Use the hosted app
 
-The fastest way to use tapp is **[get-builder.replit.app](https://get-builder.replit.app)**. We run the servers, security, updates and backups. You build.
+The fastest way to use tapp is **[tapppro.com](https://www.tapppro.com)**. We run the servers, security, updates and backups. You build.
 
 | | Free | Pro |
 |---|---|---|
