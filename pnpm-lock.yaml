@@ -390,8 +390,8 @@ importers:
         specifier: ^5.1.1
         version: 5.1.1(@uppy/core@5.2.0)
       '@uppy/react':
-        specifier: ^5.2.0
-        version: 5.2.0(@uppy/core@5.2.0)(@uppy/dashboard@5.1.1(@uppy/core@5.2.0))(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
+        specifier: ^6.1.1
+        version: 6.1.1(@uppy/core@5.2.0)(@uppy/dashboard@5.1.1(@uppy/core@5.2.0))(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
       '@vitejs/plugin-react':
         specifier: 'catalog:'
         version: 5.2.0(vite@7.3.8(@types/node@25.9.12)(jiti@2.7.0)(lightningcss@1.33.0)(tsx@4.23.15)(yaml@2.9.1))
@@ -529,8 +529,8 @@ importers:
         specifier: ^5.1.1
         version: 5.1.1(@uppy/core@5.2.0)
       '@uppy/react':
-        specifier: ^5.2.0
-        version: 5.2.0(@uppy/core@5.2.0)(@uppy/dashboard@5.1.1(@uppy/core@5.2.0))(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
+        specifier: ^6.1.1
+        version: 6.1.1(@uppy/core@5.2.0)(@uppy/dashboard@5.1.1(@uppy/core@5.2.0))(react-dom@19.1.0(react@19.1.0))(react@19.1.0)
     devDependencies:
       '@types/react':
         specifier: 'catalog:'
@@ -1882,13 +1882,15 @@ packages:
     peerDependencies:
       '@uppy/core': ^5.1.1
 
-  '@uppy/components@1.2.0':
-    resolution: {integrity: sha512-rtIr+77Rw/q5Vw++xazF1dCg2d4A4zT9CV+ZyN8Rsx8xiIr2CxCR4TaHHBy+WeC0b7Mk6yNuJ0wUa34tFJ6pKg==}
+  '@uppy/components@2.1.1':
+    resolution: {integrity: sha512-U/QUqG0MJDYXIA9KG4P/akcOoKpmVXSdUsySMhZU1riLEA7cUM6iP0JffKMpjw3E8e+BoHrasLg0KrhcgMTU1A==}
     peerDependencies:
-      '@uppy/core': ^5.2.0
-      '@uppy/image-editor': ^4.2.0
-      '@uppy/screen-capture': ^5.1.0
-      '@uppy/webcam': ^5.1.0
+      '@uppy/core': ^6.3.1
+      '@uppy/google-drive-picker': ^2.0.1
+      '@uppy/google-photos-picker': ^2.0.1
+      '@uppy/image-editor': ^5.0.1
+      '@uppy/screen-capture': ^6.0.3
+      '@uppy/webcam': ^6.0.3
     peerDependenciesMeta:
       '@uppy/image-editor':
         optional: true
@@ -1910,14 +1912,14 @@ packages:
     peerDependencies:
       '@uppy/core': ^5.2.0
 
-  '@uppy/react@5.2.0':
-    resolution: {integrity: sha512-6lzPutg2XGavs7P6ALmqOBPitd/Jqi3r1jCJQD5nx8xtNlBRwvlBR6hrZgo8XOI9cR+OaNDrJ0vEFxXDWb04Ag==}
+  '@uppy/react@6.1.1':
+    resolution: {integrity: sha512-qTJkzyxeB8ui8AWHF9ZRluCv8CN74mtIIryO+UEzyiTb2BtG5c0ARM3FCTvfhCLXsM57vkL70xRyD/89SCsosA==}
     peerDependencies:
-      '@uppy/core': ^5.2.0
-      '@uppy/dashboard': ^5.1.1
-      '@uppy/screen-capture': ^5.1.0
-      '@uppy/status-bar': ^5.1.0
-      '@uppy/webcam': ^5.1.0
+      '@uppy/core': ^6.3.1
+      '@uppy/dashboard': ^6.0.3
+      '@uppy/screen-capture': ^6.0.3
+      '@uppy/status-bar': ^6.0.1
+      '@uppy/webcam': ^6.0.3
       react: ^18.0.0 || ^19.0.0
       react-dom: ^18.0.0 || ^19.0.0
     peerDependenciesMeta:
@@ -3147,9 +3149,9 @@ packages:
     engines: {node: '>=14'}
     hasBin: true
 
-  pretty-bytes@6.1.1:
-    resolution: {integrity: sha512-mQUvGU6aUFQ+rNvTIAcZuWGRT9a6f6Yrg9bHs4ImKF+HZCEK+plBvnAZYSIQztknZF2qnzNtr6F8s0+IuptdlQ==}
-    engines: {node: ^14.13.1 || >=16.0.0}
+  pretty-bytes@7.2.0:
+    resolution: {integrity: sha512-T2kroepGB5DRVbkN/nOpW03+VRWqdtJhZNuCW3wYk3chdPjgi4GcTBOaxWfHq1MIM0ypidxsSWbQaAiRpxnXmg==}
+    engines: {node: '>=20'}
 
   pretty-ms@9.3.1:
     resolution: {integrity: sha512-HzMy3Geq23nVALD/M2LliU+F+M+gVNsvkQWWqeBZ8HDiCgzo6YPJ/Omrmtq24EFrIsk0a3EkQGEd7bDOo+IhGA==}
@@ -5112,13 +5114,13 @@ snapshots:
     transitivePeerDependencies:
       - preact-render-to-string
 
-  '@uppy/components@1.2.0(@uppy/core@5.2.0)':
+  '@uppy/components@2.1.1(@uppy/core@5.2.0)':
     dependencies:
       '@uppy/core': 5.2.0
       clsx: 2.1.1
       dequal: 2.0.3
       preact: 10.29.8
-      pretty-bytes: 6.1.1
+      pretty-bytes: 7.2.0
     transitivePeerDependencies:
       - preact-render-to-string
 
@@ -5162,17 +5164,18 @@ snapshots:
     transitivePeerDependencies:
       - preact-render-to-string
 
-  '@uppy/react@5.2.0(@uppy/core@5.2.0)(@uppy/dashboard@5.1.1(@uppy/core@5.2.0))(react-dom@19.1.0(react@19.1.0))(react@19.1.0)':
+  '@uppy/react@6.1.1(@uppy/core@5.2.0)(@uppy/dashboard@5.1.1(@uppy/core@5.2.0))(react-dom@19.1.0(react@19.1.0))(react@19.1.0)':
     dependencies:
-      '@uppy/components': 1.2.0(@uppy/core@5.2.0)
+      '@uppy/components': 2.1.1(@uppy/core@5.2.0)
       '@uppy/core': 5.2.0
-      preact: 10.29.8
       react: 19.1.0
       react-dom: 19.1.0(react@19.1.0)
       use-sync-external-store: 1.7.0(react@19.1.0)
     optionalDependencies:
       '@uppy/dashboard': 5.1.1(@uppy/core@5.2.0)
     transitivePeerDependencies:
+      - '@uppy/google-drive-picker'
+      - '@uppy/google-photos-picker'
       - '@uppy/image-editor'
       - preact-render-to-string
 
@@ -6370,7 +6373,7 @@ snapshots:
 
   prettier@3.10.2: {}
 
-  pretty-bytes@6.1.1: {}
+  pretty-bytes@7.2.0: {}
 
   pretty-ms@9.3.1:
     dependencies:
