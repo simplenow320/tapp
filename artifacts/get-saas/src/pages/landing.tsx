@@ -176,7 +176,7 @@ export default function LandingPage() {
             }}
           >
             <iframe
-              src="https://www.youtube-nocookie.com/embed/fJVh5Z-QgtM?rel=0"
+              src="https://www.youtube-nocookie.com/embed/gxOnhMUEUJk?rel=0"
               title="tapp in 60 seconds"
               loading="lazy"
               allow="accelerometer; encrypted-media; gyroscope; picture-in-picture; fullscreen"
