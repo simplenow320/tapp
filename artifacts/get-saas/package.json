@@ -49,7 +49,7 @@
     "@types/react-dom": "catalog:",
     "@uppy/aws-s3": "^5.1.0",
     "@uppy/core": "^5.2.0",
-    "@uppy/dashboard": "^5.1.1",
+    "@uppy/dashboard": "^6.0.3",
     "@uppy/react": "^5.2.0",
     "@vitejs/plugin-react": "catalog:",
     "@workspace/api-client-react": "workspace:*",
