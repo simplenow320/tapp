@@ -7,7 +7,7 @@ packages:
 autoInstallPeers: false
 
 catalog:
-  '@replit/vite-plugin-cartographer': ^0.5.21
+  '@replit/vite-plugin-cartographer': ^0.6.1
   '@replit/vite-plugin-dev-banner': ^0.1.2
   '@replit/vite-plugin-runtime-error-modal': ^0.0.6
   '@tailwindcss/vite': ^4.3.5
@@ -21,8 +21,8 @@ catalog:
   drizzle-orm: ^0.45.4
   framer-motion: ^12.43.0
   lucide-react: ^0.545.0
-  react: 19.1.0
-  react-dom: 19.1.0
+  react: 19.3.1
+  react-dom: 19.3.1
   tailwind-merge: ^3.7.3
   tailwindcss: ^4.3.5
   tsx: ^4.23.15
