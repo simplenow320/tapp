@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useMemo } from "react";
 import { useLocation, useParams, useSearch, Link } from "wouter";
 import { format } from "date-fns";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -1316,6 +1316,13 @@ function ContentMapTab({ projectId, canManage }: { projectId: string; canManage:
   const [selectedKeys, setSelectedKeys] = useState<Set<string>>(new Set());
   const [applyingSync, setApplyingSync] = useState(false);
   const [importDone, setImportDone] = useState(0);
+  // Labels this project already has. Scanned fields with one of these labels
+  // start unchecked, are marked "Already added", and are never re-created.
+  // Importing them again used to make duplicate fields (two "Hero Heading"s).
+  const existingLabels = useMemo(
+    () => new Set((fields ?? []).map((f: any) => String(f.label))),
+    [fields],
+  );
   // Bumped after every "Scan my site" run so the connect card re-verifies.
   const [scanVerifyTick, setScanVerifyTick] = useState(0);
 
@@ -1363,7 +1370,11 @@ function ContentMapTab({ projectId, canManage }: { projectId: string; canManage:
       const scanned = (data.sections ?? []) as SiteSection[];
       setSections(scanned);
       const allKeys = new Set<string>();
-      scanned.forEach((sec, si) => sec.fields.forEach((_, fi) => allKeys.add(`${si}:${fi}`)));
+      scanned.forEach((sec, si) =>
+        sec.fields.forEach((f, fi) => {
+          if (!existingLabels.has(f.label)) allKeys.add(`${si}:${fi}`);
+        }),
+      );
       setSelectedKeys(allKeys);
       if (scanned.length === 0) {
         toast({ title: "Nothing found", description: "The scanner ran but found no text sections. Make sure the page has visible content." });
@@ -1391,7 +1402,7 @@ function ContentMapTab({ projectId, canManage }: { projectId: string; canManage:
     const toCreate: SiteField[] = [];
     sections.forEach((sec, si) =>
       sec.fields.forEach((field, fi) => {
-        if (selectedKeys.has(`${si}:${fi}`)) toCreate.push(field);
+        if (selectedKeys.has(`${si}:${fi}`) && !existingLabels.has(field.label)) toCreate.push(field);
       })
     );
     setImportDone(0);
@@ -1868,10 +1879,11 @@ function ContentMapTab({ projectId, canManage }: { projectId: string; canManage:
                 >
                   <input
                     type="checkbox"
-                    checked={sec.fields.every((_, fi) => selectedKeys.has(`${si}:${fi}`))}
+                    checked={sec.fields.every((f, fi) => existingLabels.has(f.label) || selectedKeys.has(`${si}:${fi}`))}
                     onChange={(e) => {
                       const next = new Set(selectedKeys);
-                      sec.fields.forEach((_, fi) => {
+                      sec.fields.forEach((f, fi) => {
+                        if (existingLabels.has(f.label)) return;
                         e.target.checked ? next.add(`${si}:${fi}`) : next.delete(`${si}:${fi}`);
                       });
                       setSelectedKeys(next);
@@ -1887,15 +1899,18 @@ function ContentMapTab({ projectId, canManage }: { projectId: string; canManage:
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {sec.fields.map((field, fi) => {
                     const key = `${si}:${fi}`;
-                    const checked = selectedKeys.has(key);
+                    const already = existingLabels.has(field.label);
+                    const checked = !already && selectedKeys.has(key);
                     return (
                       <label
                         key={key}
+                        title={already ? "This project already has a field with this name." : undefined}
                         style={{
                           display: "flex",
                           gap: 12,
                           alignItems: "flex-start",
-                          cursor: "pointer",
+                          cursor: already ? "default" : "pointer",
+                          opacity: already ? 0.55 : 1,
                           padding: "10px 12px",
                           borderRadius: 10,
                           background: checked ? tone[50] : "transparent",
@@ -1906,6 +1921,7 @@ function ContentMapTab({ projectId, canManage }: { projectId: string; canManage:
                         <input
                           type="checkbox"
                           checked={checked}
+                          disabled={already}
                           onChange={(e) => {
                             const next = new Set(selectedKeys);
                             e.target.checked ? next.add(key) : next.delete(key);
@@ -1929,6 +1945,9 @@ function ContentMapTab({ projectId, canManage }: { projectId: string; canManage:
                             >
                               {field.type}
                             </span>
+                            {already && (
+                              <span style={{ fontSize: 10, color: tone[500], marginLeft: 2 }}>Already added</span>
+                            )}
                           </div>
                           <p
                             style={{

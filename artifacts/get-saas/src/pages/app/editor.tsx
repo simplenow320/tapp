@@ -220,7 +220,7 @@ function SaveWarningDialog({
 
         {/* Body */}
         <p style={{ fontSize: type.sm, color: tone[600], lineHeight: 1.65 }}>
-          Saving this will make it visible to everyone visiting the site, usually within a few minutes. Make sure you're happy with it before continuing.
+          Saving this puts it on the live site right away. Everyone who visits will see it. Make sure you're happy with it before continuing.
         </p>
 
         {/* Formatted preview — only for richtext fields, so the user can

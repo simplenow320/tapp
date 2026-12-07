@@ -77,6 +77,18 @@ router.post("/", requireAuth, requireProjectAccess("admin"), async (req: AuthReq
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.issues[0]?.message ?? "Validation failed" }); return;  }
 
+  // One field per label. The content map the scanner reads is keyed by
+  // label, so a second field with the same name would silently fight the
+  // first one over the same spot on the page.
+  const sameName = await db
+    .select({ id: contentFieldsTable.id })
+    .from(contentFieldsTable)
+    .where(and(eq(contentFieldsTable.projectId, projectId), eq(contentFieldsTable.label, parsed.data.label)));
+  if (sameName.length > 0) {
+    res.status(409).json({ error: `A field named "${parsed.data.label}" already exists.` });
+    return;
+  }
+
   const [field] = await db
     .insert(contentFieldsTable)
     .values({
