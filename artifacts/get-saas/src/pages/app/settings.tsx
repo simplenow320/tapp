@@ -177,6 +177,18 @@ export default function Settings() {
               </Card>
             ) : null}
 
+            <Card padded>
+              <SectionLabel>Your data</SectionLabel>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
+                <p style={{ fontSize: type.base, color: tone[700], margin: 0 }}>
+                  Download a copy of your account and the sites you own. Passwords and keys are never included.
+                </p>
+                <a href={`${BASE}/api/account/export`} download data-testid="button-export-my-data" style={{ textDecoration: "none" }}>
+                  <SecondaryButton type="button">Download my data</SecondaryButton>
+                </a>
+              </div>
+            </Card>
+
             <p style={{ fontSize: type.xs, color: tone[400], marginTop: 8, borderTop: `1px solid ${line.faint}`, paddingTop: 16 }}>
               Member since {new Date(account.createdAt).toLocaleDateString(undefined, { month: "long", year: "numeric" })}.
             </p>
