@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# Monthly data export (read only, OFF by default). See scripts/export/README.md
+exec node "$(dirname "$0")/monthly-export.mjs" "$@"
