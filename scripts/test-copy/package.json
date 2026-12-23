@@ -1,0 +1,10 @@
+{
+  "name": "tapp-test-copy-tools",
+  "private": true,
+  "type": "module",
+  "description": "Local-only tooling for the tapp test copy (throwaway Postgres + fake users). Not part of the app build.",
+  "dependencies": {
+    "embedded-postgres": "19.0.0-beta.20",
+    "pg": "^8.22.0"
+  }
+}
