@@ -1,0 +1,17 @@
+# tapp
+
+> tapp lets your clients edit the app you built with AI. They change the words, photos and prices. Your code stays locked.
+
+Sites built the old way came with an editor. Apps built with AI don't. tapp is the missing editor.
+
+- Who it's for: people who build sites and apps for clients with Replit, Cursor, Lovable or any AI tool
+- How it works: drop tapp into your app once, tag what your client can change, invite your client
+- Clients can edit: text, images, links and prices. You can turn on review to approve changes first
+- Price: free for your first site
+- Open source: read the code, run it yourself, or use the hosted version
+
+## Links
+
+- [Website](https://www.tapppro.com/)
+- [Source code](https://github.com/simplenow320/tapp)
+- [Privacy](https://www.tapppro.com/privacy)

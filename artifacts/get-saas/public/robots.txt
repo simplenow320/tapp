@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /app/
+Disallow: /reset-password/
+Disallow: /accept-invite/
+
+Sitemap: https://www.tapppro.com/sitemap.xml
