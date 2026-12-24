@@ -97,3 +97,23 @@ test("Pro access rules", () => {
   assert.equal(isProAccount({ plan: "pro", subscriptionStatus: "canceled", compedPro: false }), false);
   assert.equal(isProAccount({ plan: "free", subscriptionStatus: null, compedPro: true }), true);
 });
+
+test("old fast password hashes can be wrapped in scrypt and still verify", async () => {
+  process.env.SESSION_SECRET ??= "unit-test-pepper";
+  const { hashPassword, verifyPassword, wrapLegacyHash, isLegacyHash } = await import("../src/lib/passwords");
+  const legacy = crypto.createHash("sha256").update("correct horse" + process.env.SESSION_SECRET).digest("hex");
+  assert.equal(isLegacyHash(legacy), true);
+
+  const wrapped = await wrapLegacyHash(legacy);
+  assert.equal(isLegacyHash(wrapped), false);
+  assert.ok(wrapped.startsWith("scrypt-sha256$"));
+  assert.ok(!wrapped.includes(legacy), "the old hash must not be stored inside the wrapped value");
+
+  assert.deepEqual(await verifyPassword("correct horse", wrapped), { ok: true, needsRehash: true });
+  assert.deepEqual(await verifyPassword("wrong", wrapped), { ok: false, needsRehash: false });
+  // Old format still works until it is wrapped, and modern hashes are unchanged.
+  assert.deepEqual(await verifyPassword("correct horse", legacy), { ok: true, needsRehash: true });
+  const modern = await hashPassword("correct horse");
+  assert.deepEqual(await verifyPassword("correct horse", modern), { ok: true, needsRehash: false });
+  await assert.rejects(() => wrapLegacyHash(modern));
+});
