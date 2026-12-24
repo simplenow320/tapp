@@ -1,0 +1,7 @@
+{
+  "app": "tapp",
+  "tenantColumn": "project_id",
+  "tenantColumnByTable": {
+    "projects": "id"
+  }
+}
